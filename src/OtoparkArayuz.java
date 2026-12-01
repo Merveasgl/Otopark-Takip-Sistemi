@@ -2,8 +2,10 @@ import javafx.application.Application;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Scene;
+import javafx.scene.control.Alert;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
@@ -11,6 +13,10 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 public class OtoparkArayuz extends Application {
+
+    private OtoYikamaKuyruk yikamaKuyrugu = new OtoYikamaKuyruk();
+    private ListView<String> yikamaListesi = new ListView<>();
+    private Label lblYikamaDurum = new Label("Sirada arac yok.");
 
     @Override
     public void start(Stage stage) {
@@ -28,7 +34,7 @@ public class OtoparkArayuz extends Application {
         // sol kisim: arac giris / silme formu
         VBox formPaneli = new VBox(12);
         formPaneli.setPadding(new Insets(15));
-        formPaneli.setPrefWidth(260);
+        formPaneli.setPrefWidth(250);
         formPaneli.setStyle("-fx-background-color: #1e1e1e; -fx-background-radius: 8;");
 
         Label formBaslik = new Label("Arac Islemleri");
@@ -52,17 +58,17 @@ public class OtoparkArayuz extends Application {
 
         // orta kisim: park yeri izgarasi (A-01 ... A-10)
         GridPane parkIzgarasi = new GridPane();
-        parkIzgarasi.setHgap(15);
-        parkIzgarasi.setVgap(15);
+        parkIzgarasi.setHgap(12);
+        parkIzgarasi.setVgap(12);
         parkIzgarasi.setAlignment(Pos.CENTER);
-        parkIzgarasi.setPadding(new Insets(0, 0, 0, 25));
+        parkIzgarasi.setPadding(new Insets(0, 15, 0, 15));
 
         int yerNo = 1;
         for (int satir = 0; satir < 2; satir++) {
             for (int sutun = 0; sutun < 5; sutun++) {
                 String kod = String.format("A-%02d", yerNo++);
                 Label kutu = new Label(kod + "\nBOS");
-                kutu.setPrefSize(100, 80);
+                kutu.setPrefSize(95, 78);
                 kutu.setAlignment(Pos.CENTER);
                 kutu.setStyle("-fx-background-color: #1e2d24; -fx-text-fill: #81c784; " +
                               "-fx-border-color: #2e7d32; -fx-border-radius: 6; -fx-background-radius: 6; " +
@@ -72,10 +78,93 @@ public class OtoparkArayuz extends Application {
         }
         anaPanel.setCenter(parkIzgarasi);
 
-        Scene sahne = new Scene(anaPanel, 900, 480);
+        // sag kisim: oto yikama kuyrugu modulu (Selin)
+        VBox yikamaPaneli = new VBox(10);
+        yikamaPaneli.setPadding(new Insets(15));
+        yikamaPaneli.setPrefWidth(270);
+        yikamaPaneli.setStyle("-fx-background-color: #1e1e1e; -fx-background-radius: 8;");
+
+        Label yikamaBaslik = new Label("Oto Yikama Sirasi (FIFO)");
+        yikamaBaslik.setStyle("-fx-text-fill: #ffffff; -fx-font-size: 15px; -fx-font-weight: bold;");
+
+        TextField txtYikamaPlaka = kutuOlustur("Yikama Plakasi (Orn: 23 SY 101)");
+
+        Button btnYikamaEkle = new Button("Siraya Ekle");
+        btnYikamaEkle.setMaxWidth(Double.MAX_VALUE);
+        btnYikamaEkle.setStyle("-fx-background-color: #1565c0; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8;");
+
+        yikamaListesi.setPrefHeight(160);
+        yikamaListesi.setStyle("-fx-control-inner-background: #2c2c2c; -fx-text-fill: white;");
+
+        Button btnYikamaCikar = new Button("Siradaki Araci Yika");
+        btnYikamaCikar.setMaxWidth(Double.MAX_VALUE);
+        btnYikamaCikar.setStyle("-fx-background-color: #ef6c00; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8;");
+
+        Button btnGecmis = new Button("Yikama Gecmisini Gor");
+        btnGecmis.setMaxWidth(Double.MAX_VALUE);
+        btnGecmis.setStyle("-fx-background-color: #424242; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 7;");
+
+        lblYikamaDurum.setWrapText(true);
+        lblYikamaDurum.setStyle("-fx-text-fill: #b0bec5; -fx-font-size: 12px;");
+
+        // Buton olaylari
+        btnYikamaEkle.setOnAction(e -> {
+            String plaka = txtYikamaPlaka.getText().trim().toUpperCase();
+            if (plaka.isEmpty()) {
+                lblYikamaDurum.setText("Lutfen plaka giriniz.");
+                return;
+            }
+            yikamaKuyrugu.ekle(plaka);
+            txtYikamaPlaka.clear();
+            listeyiYenile();
+            lblYikamaDurum.setText(plaka + " siraya eklendi. Toplam: " + yikamaKuyrugu.getElemanSayisi());
+        });
+
+        btnYikamaCikar.setOnAction(e -> {
+            AracDugum ilk = yikamaKuyrugu.ilkArac();
+            if (ilk == null) {
+                lblYikamaDurum.setText("Yikanacak arac yok.");
+                return;
+            }
+            long sure = yikamaKuyrugu.gecenSaniye(ilk);
+            if (sure < 1) {
+                sure = 1;
+            }
+            double ucret = yikamaKuyrugu.ucretHesapla(ilk, 25.0);
+            AracDugum cikan = yikamaKuyrugu.cikar();
+            yikamaKuyrugu.kayitYaz(cikan.plaka, sure, ucret);
+            listeyiYenile();
+            lblYikamaDurum.setText("Yikandi: " + cikan.plaka + " (" + sure + " sn - " + ucret + " TL)");
+        });
+
+        btnGecmis.setOnAction(e -> {
+            Alert bilgi = new Alert(Alert.AlertType.INFORMATION);
+            bilgi.setTitle("Yikama Gecmisi");
+            bilgi.setHeaderText("Kaydedilen Yikama Islemleri (.txt)");
+            bilgi.setContentText(yikamaKuyrugu.gecmisiOku());
+            bilgi.showAndWait();
+        });
+
+        yikamaPaneli.getChildren().addAll(
+            yikamaBaslik, txtYikamaPlaka, btnYikamaEkle, yikamaListesi, btnYikamaCikar, btnGecmis, lblYikamaDurum
+        );
+        anaPanel.setRight(yikamaPaneli);
+
+        Scene sahne = new Scene(anaPanel, 1120, 500);
         stage.setTitle("Otopark Takip Sistemi");
         stage.setScene(sahne);
         stage.show();
+    }
+
+    private void listeyiYenile() {
+        yikamaListesi.getItems().clear();
+        AracDugum aktif = yikamaKuyrugu.ilkArac();
+        int sira = 1;
+        while (aktif != null) {
+            yikamaListesi.getItems().add(sira + ". " + aktif.plaka);
+            aktif = aktif.sonraki;
+            sira++;
+        }
     }
 
     private TextField kutuOlustur(String ipucu) {
