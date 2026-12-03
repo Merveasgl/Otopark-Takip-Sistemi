@@ -1,111 +1,161 @@
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
+import java.io.File;
+import java.io.FileReader;
+import java.io.FileWriter;
+import java.io.IOException;
+
 public class OtoparkBagliListe {
-    ParkDugum bas; // listenin ilk dugumu
-    ParkDugum son; // listenin son dugumu
-    int kapasite;
-    int aracSayisi;
+    private ParkDugum bas;
+    private ParkDugum son;
+    private int kapasite;
+    private int mevcutSayi;
 
     public OtoparkBagliListe(int kapasite) {
         this.bas = null;
         this.son = null;
         this.kapasite = kapasite;
-        this.aracSayisi = 0;
+        this.mevcutSayi = 0;
     }
 
-    public boolean plakaVarMi(String plaka) {
-        ParkDugum gecici = bas;
-        while (gecici != null) {
-            if (gecici.plaka.equalsIgnoreCase(plaka)) {
-                return true;
+    public boolean aracEkle(String plaka, String parkYeri, String aracSahibi, String girisSaati) {
+        if (mevcutSayi >= kapasite) {
+            System.out.println("Otopark dolu! Yeni arac eklenemez.");
+            return false;
+        }
+
+        ParkDugum mevcut = bas;
+        while (mevcut != null) {
+            if (mevcut.plaka.equalsIgnoreCase(plaka)) {
+                System.out.println("Bu plaka zaten otoparkta: " + plaka);
+                return false;
             }
-            gecici = gecici.sonraki;
-        }
-        return false;
-    }
-
-    public boolean parkYeriDoluMu(String parkYeriNo) {
-        ParkDugum gecici = bas;
-        while (gecici != null) {
-            if (gecici.parkYeriNo.equalsIgnoreCase(parkYeriNo)) {
-                return true;
+            if (mevcut.parkYeri.equalsIgnoreCase(parkYeri)) {
+                System.out.println("Bu park yeri dolu: " + parkYeri);
+                return false;
             }
-            gecici = gecici.sonraki;
-        }
-        return false;
-    }
-
-    public boolean aracEkle(String plaka, String parkYeriNo, String aracSahibi, String girisSaati) {
-        // eklemeden once kapasite, plaka ve yer kontrolu
-        if (aracSayisi >= kapasite) {
-            System.out.println("Hata: Otopark dolu! (" + plaka + " eklenemedi)");
-            return false;
-        }
-        if (plakaVarMi(plaka)) {
-            System.out.println("Hata: " + plaka + " plakali arac zaten iceride!");
-            return false;
-        }
-        if (parkYeriDoluMu(parkYeriNo)) {
-            System.out.println("Hata: " + parkYeriNo + " numarali park yeri dolu!");
-            return false;
+            mevcut = mevcut.sonraki;
         }
 
-        ParkDugum yeni = new ParkDugum(plaka, parkYeriNo, aracSahibi, girisSaati);
+        ParkDugum yeniDugum = new ParkDugum(plaka, parkYeri, aracSahibi, girisSaati);
 
         if (bas == null) {
-            bas = yeni;
-            son = yeni;
+            bas = yeniDugum;
+            son = yeniDugum;
         } else {
-            son.sonraki = yeni; // ileri bag
-            yeni.onceki = son;  // geri bag
-            son = yeni;
+            son.sonraki = yeniDugum;
+            yeniDugum.onceki = son;
+            son = yeniDugum;
         }
 
-        aracSayisi++;
-        System.out.println("Eklendi: " + plaka + " -> " + parkYeriNo);
+        mevcutSayi++;
+        System.out.println("Arac eklendi: " + plaka + " -> " + parkYeri);
         return true;
     }
 
     public boolean aracSil(String plaka) {
-        ParkDugum gecici = bas;
-
-        // silinecek plakayi bulana kadar gez
-        while (gecici != null && !gecici.plaka.equalsIgnoreCase(plaka)) {
-            gecici = gecici.sonraki;
-        }
-
-        if (gecici == null) {
-            System.out.println("Hata: " + plaka + " plakali arac bulunamadi.");
+        if (bas == null) {
+            System.out.println("Otopark zaten bos.");
             return false;
         }
 
-        if (gecici == bas && gecici == son) { // tek eleman varsa
-            bas = null;
-            son = null;
-        } else if (gecici == bas) { // bastan silme
-            bas = bas.sonraki;
-            bas.onceki = null;
-        } else if (gecici == son) { // sondan silme
-            son = son.onceki;
-            son.sonraki = null;
-        } else { // aradan silme
-            gecici.onceki.sonraki = gecici.sonraki;
-            gecici.sonraki.onceki = gecici.onceki;
+        ParkDugum mevcut = bas;
+        while (mevcut != null && !mevcut.plaka.equalsIgnoreCase(plaka)) {
+            mevcut = mevcut.sonraki;
         }
 
-        aracSayisi--;
-        System.out.println("Silindi: " + plaka);
+        if (mevcut == null) {
+            System.out.println("Arac bulunamadi: " + plaka);
+            return false;
+        }
+
+        if (mevcut == bas && mevcut == son) {
+            bas = null;
+            son = null;
+        } else if (mevcut == bas) {
+            bas = bas.sonraki;
+            bas.onceki = null;
+        } else if (mevcut == son) {
+            son = son.onceki;
+            son.sonraki = null;
+        } else {
+            mevcut.onceki.sonraki = mevcut.sonraki;
+            mevcut.sonraki.onceki = mevcut.onceki;
+        }
+
+        mevcutSayi--;
+        System.out.println("Arac cikis yapti: " + plaka);
         return true;
     }
 
-    public void listele() {
+    public ParkDugum aracAra(String plaka) {
+        ParkDugum mevcut = bas;
+        while (mevcut != null) {
+            if (mevcut.plaka.equalsIgnoreCase(plaka)) {
+                return mevcut;
+            }
+            mevcut = mevcut.sonraki;
+        }
+        return null;
+    }
+
+    public void listeyiYazdir() {
         if (bas == null) {
-            System.out.println("Otopark su an bos.");
+            System.out.println("Otoparkta arac yok.");
             return;
         }
-        System.out.println("--- Otoparktaki Araclar (" + aracSayisi + "/" + kapasite + ") ---");
-        ParkDugum gecici = bas;
-        while (gecici != null) {
-            System.out.println(gecici.parkYeriNo + " - " + gecici.plaka + " (" + gecici.aracSahibi + " | " + gecici.girisSaati + ")");
-            gecici = gecici.sonraki;
+
+        ParkDugum mevcut = bas;
+        while (mevcut != null) {
+            System.out.println("[" + mevcut.parkYeri + "] " + mevcut.plaka + " - " + mevcut.aracSahibi + " (" + mevcut.girisSaati + ")");
+            mevcut = mevcut.sonraki;
         }
+    }
+
+    public void dosyayaKaydet(String dosyaYolu) {
+        try (BufferedWriter yazici = new BufferedWriter(new FileWriter(dosyaYolu))) {
+            ParkDugum mevcut = bas;
+            while (mevcut != null) {
+                yazici.write(mevcut.plaka + ";" + mevcut.parkYeri + ";" + mevcut.aracSahibi + ";" + mevcut.girisSaati);
+                yazici.newLine();
+                mevcut = mevcut.sonraki;
+            }
+        } catch (IOException e) {
+            System.out.println("Dosya kaydetme hatasi: " + e.getMessage());
+        }
+    }
+
+    public void dosyadanYukle(String dosyaYolu) {
+        File dosya = new File(dosyaYolu);
+        if (!dosya.exists()) {
+            return;
+        }
+
+        try (BufferedReader okuyucu = new BufferedReader(new FileReader(dosya))) {
+            String satir;
+            while ((satir = okuyucu.readLine()) != null) {
+                if (satir.trim().isEmpty()) {
+                    continue;
+                }
+                String[] parcalar = satir.split(";");
+                if (parcalar.length == 4) {
+                    aracEkle(parcalar[0], parcalar[1], parcalar[2], parcalar[3]);
+                }
+            }
+        } catch (IOException e) {
+            System.out.println("Dosya okuma hatasi: " + e.getMessage());
+        }
+    }
+
+    public ParkDugum getBas() {
+        return bas;
+    }
+
+    public int getMevcutSayi() {
+        return mevcutSayi;
+    }
+
+    public int getKapasite() {
+        return kapasite;
     }
 }
