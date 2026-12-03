@@ -6,10 +6,10 @@ import java.io.FileWriter;
 import java.io.IOException;
 
 public class OtoparkBagliListe {
-    private ParkDugum bas;
-    private ParkDugum son;
-    private int kapasite;
-    private int mevcutSayi;
+    public ParkDugum bas;
+    public ParkDugum son;
+    public int kapasite;
+    public int mevcutSayi;
 
     public OtoparkBagliListe(int kapasite) {
         this.bas = null;
@@ -30,7 +30,7 @@ public class OtoparkBagliListe {
                 System.out.println("Bu plaka zaten otoparkta: " + plaka);
                 return false;
             }
-            if (mevcut.parkYeri.equalsIgnoreCase(parkYeri)) {
+            if (mevcut.parkYeriNo.equalsIgnoreCase(parkYeri)) {
                 System.out.println("Bu park yeri dolu: " + parkYeri);
                 return false;
             }
@@ -107,16 +107,20 @@ public class OtoparkBagliListe {
 
         ParkDugum mevcut = bas;
         while (mevcut != null) {
-            System.out.println("[" + mevcut.parkYeri + "] " + mevcut.plaka + " - " + mevcut.aracSahibi + " (" + mevcut.girisSaati + ")");
+            System.out.println("[" + mevcut.parkYeriNo + "] " + mevcut.plaka + " - " + mevcut.aracSahibi + " (" + mevcut.girisSaati + ")");
             mevcut = mevcut.sonraki;
         }
+    }
+
+    public void listele() {
+        listeyiYazdir();
     }
 
     public void dosyayaKaydet(String dosyaYolu) {
         try (BufferedWriter yazici = new BufferedWriter(new FileWriter(dosyaYolu))) {
             ParkDugum mevcut = bas;
             while (mevcut != null) {
-                yazici.write(mevcut.plaka + ";" + mevcut.parkYeri + ";" + mevcut.aracSahibi + ";" + mevcut.girisSaati);
+                yazici.write(mevcut.plaka + ";" + mevcut.parkYeriNo + ";" + mevcut.aracSahibi + ";" + mevcut.girisSaati);
                 yazici.newLine();
                 mevcut = mevcut.sonraki;
             }
