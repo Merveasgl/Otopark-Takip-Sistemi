@@ -9,35 +9,47 @@ public class OtoparkBagliListe {
     public ParkDugum bas;
     public ParkDugum son;
     public int kapasite;
-    public int mevcutSayi;
+    public int aracSayisi;
 
     public OtoparkBagliListe(int kapasite) {
         this.bas = null;
         this.son = null;
         this.kapasite = kapasite;
-        this.mevcutSayi = 0;
+        this.aracSayisi = 0;
     }
 
-    public boolean aracEkle(String plaka, String parkYeri, String aracSahibi, String girisSaati) {
-        if (mevcutSayi >= kapasite) {
+    public boolean plakaVarMi(String plaka) {
+        ParkDugum mevcut = bas;
+        while (mevcut != null) {
+            if (mevcut.plaka.equalsIgnoreCase(plaka)) {
+                return true;
+            }
+            mevcut = mevcut.sonraki;
+        }
+        return false;
+    }
+
+    public boolean aracEkle(String plaka, String parkYeriNo, String aracSahibi, String girisSaati) {
+        if (aracSayisi >= kapasite) {
             System.out.println("Otopark dolu! Yeni arac eklenemez.");
+            return false;
+        }
+
+        if (plakaVarMi(plaka)) {
+            System.out.println("Bu plaka zaten otoparkta: " + plaka);
             return false;
         }
 
         ParkDugum mevcut = bas;
         while (mevcut != null) {
-            if (mevcut.plaka.equalsIgnoreCase(plaka)) {
-                System.out.println("Bu plaka zaten otoparkta: " + plaka);
-                return false;
-            }
-            if (mevcut.parkYeriNo.equalsIgnoreCase(parkYeri)) {
-                System.out.println("Bu park yeri dolu: " + parkYeri);
+            if (mevcut.parkYeriNo.equalsIgnoreCase(parkYeriNo)) {
+                System.out.println("Bu park yeri dolu: " + parkYeriNo);
                 return false;
             }
             mevcut = mevcut.sonraki;
         }
 
-        ParkDugum yeniDugum = new ParkDugum(plaka, parkYeri, aracSahibi, girisSaati);
+        ParkDugum yeniDugum = new ParkDugum(plaka, parkYeriNo, aracSahibi, girisSaati);
 
         if (bas == null) {
             bas = yeniDugum;
@@ -48,8 +60,8 @@ public class OtoparkBagliListe {
             son = yeniDugum;
         }
 
-        mevcutSayi++;
-        System.out.println("Arac eklendi: " + plaka + " -> " + parkYeri);
+        aracSayisi++;
+        System.out.println("Arac eklendi: " + plaka + " -> " + parkYeriNo);
         return true;
     }
 
@@ -83,7 +95,7 @@ public class OtoparkBagliListe {
             mevcut.sonraki.onceki = mevcut.onceki;
         }
 
-        mevcutSayi--;
+        aracSayisi--;
         System.out.println("Arac cikis yapti: " + plaka);
         return true;
     }
@@ -155,8 +167,12 @@ public class OtoparkBagliListe {
         return bas;
     }
 
+    public int getAracSayisi() {
+        return aracSayisi;
+    }
+
     public int getMevcutSayi() {
-        return mevcutSayi;
+        return aracSayisi;
     }
 
     public int getKapasite() {
