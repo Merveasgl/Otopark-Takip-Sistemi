@@ -46,9 +46,9 @@ public class Telegram {
         }
     }
     public boolean sureDolduBildir(String plaka){
-        return mesajGonder(plaka + "plakalı aracın park süresi doldu!");
+        return mesajGonder(plaka + " " + "plakalı aracın park süresi doldu!");
     }
     public boolean yikamaBittiBildir(String plaka){
-        return mesajGonder(plaka + "plakalı aracın yıkamadı bitti!");
+        return mesajGonder(plaka + " " +"plakalı aracın yıkaması bitti!");
     }
 }
