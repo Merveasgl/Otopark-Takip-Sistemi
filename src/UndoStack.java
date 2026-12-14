@@ -1,41 +1,43 @@
-import java.util.Stack;
-
 public class UndoStack {
 
-    private Stack<Islem> islemler;
+    private class Node{
+        Islem veri;
+        Node alt;
 
-    public UndoStack() {
-        islemler = new Stack<>();
-    }
-
-    // Yeni işlemi stack'a ekleme
-    public void islemEkle(Islem islem) {
-        islemler.push(islem);
-    }
-
-    // Son işlemi geri almak için çıkarma
-    public Islem geriAl() {
-        if (!islemler.isEmpty()) {
-            return islemler.pop();
+        Node(Islem veri, Node alt){
+            this.veri = veri;
+            this.alt = alt;
         }
-        return null;
+    }
+    private Node tepe;
+    private int boyut;
+
+    public void push(Islem islem){
+        tepe = new Node(islem, tepe);
+        boyut++;
     }
 
-    // Son işlemi görüntüleme
-    public Islem sonIslem() {
-        if (!islemler.isEmpty()) {
-            return islemler.peek();
+    public Islem pop() {
+        if (isEmpty()){
+            return null;
+    }
+        Islem islem = tepe.veri;
+        tepe = tepe.alt;
+        boyut--;
+        return islem;
+    }
+
+    public Islem peek(){
+        if (isEmpty()) {
+            return null;
         }
-        return null;
+        return tepe.veri;
     }
 
-    // Stack'ın boş olup olmadığını kontrol etme
-    public boolean bosMu() {
-        return islemler.isEmpty();
+    public boolean isEmpty() {
+        return tepe== null;
     }
-
-    // Stack'taki işlem sayısı
-    public int boyut() {
-        return islemler.size();
+    public int size() {
+        return boyut;
     }
 }
