@@ -25,7 +25,7 @@ public class SimulasyonPaneli extends VBox {
         setSpacing(12);
         setPadding(new Insets(15));
         setPrefWidth(380);
-        setStyle("-fx-background-color: #0d1b3e; -fx-bacground-radius: 8;");
+        setStyle("-fx-background-color: #0d1b3e; -fx-background-radius: 8;");
 
         Label baslik = new Label("Simülasyon Paneli");
         baslik.setStyle("-fx-text-fill: white; -fx-font-size: 15px; -fx-font-weight: bold;");
@@ -74,7 +74,7 @@ public class SimulasyonPaneli extends VBox {
     private Button butonOlustur(String yazi, String renk) {
         Button buton = new Button(yazi);
         buton.setMaxWidth(Double.MAX_VALUE);
-        buton.setStyle("-fx-bacground-color: " + renk + "; -fx-text-fill: black; -fx-font-weight: bold; -fx-padding: 8;");
+        buton.setStyle("-fx-background-color: " + renk + "; -fx-text-fill: black; -fx-font-weight: bold; -fx-padding: 8;");
         return buton;
     }
 }
