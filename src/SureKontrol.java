@@ -44,6 +44,11 @@ public class SureKontrol {
         log.push(new BildirimKaydi(SimulasyonSaat.now(), " - ", "TEST", basarili));
         return basarili;
     }
+    public boolean yikamaBitti(String plaka) {
+        boolean basarili = telegram.yikamaBittiBildir(plaka);
+        log.push(new BildirimKaydi(SimulasyonSaat.now(), plaka, "YIKAMA_BITTI",basarili)) ;
+        return basarili;
+    }
     public BildirimLog getLog() {
         return log;
     }

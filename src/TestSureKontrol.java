@@ -34,6 +34,7 @@ public class TestSureKontrol {
         System.out.println("Gönderilen: " + kontrol.kontrolEt(araclar));
 
         System.out.println("\n----- BİLDİRİM LOGU (" + log.size() + "kayıt) -----");
+        kontrol.yikamaBitti("44 ABC 123");
         log.yazdir();
 
         System.out.println("\nEn son bildirim (peek)" + log.peek());
