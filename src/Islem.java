@@ -1,15 +1,26 @@
 public class Islem{
-   String islemTuru;
-   String plaka;
-   String parkYeriNo;
-   String aracSahibi;
-   String girisSaati;
+    private String tur;
+    private String plaka;
+    private long zaman;
 
-public Islem (String islemTuru,String plaka, String parkYeriNo,  String aracSahibi,String girisSaati ) {
-    this.islemTuru = islemTuru;
-    this.plaka = plaka;
-    this.parkYeriNo = parkYeriNo;
-    this.aracSahibi = aracSahibi;
-    this.girisSaati = girisSaati ;
-}
+    public Islem (String tur, String plaka){
+        this.tur = tur;
+        this.plaka = plaka;
+        this.zaman = System.currentTimeMillis();
+    }
+
+    public String getTur() {
+        return tur;
+    }
+    public String getPlaka() {
+        return plaka;
+    }
+    public long getZaman() {
+        return zaman;
+    }
+
+   @Override
+    public String toString() {
+        return tur + " - " + plaka;
+   }
 }
