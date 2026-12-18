@@ -1,5 +1,4 @@
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -7,17 +6,18 @@ import javafx.scene.control.ListView;
 import javafx.scene.layout.VBox;
 
 
+
 public class SimulasyonPaneli extends VBox {
     private static final DateTimeFormatter FORMAT = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     private final SureKontrol kontrol;
     private final GeriAlma geriAlma;
-    private final List<ParkArac> araclar;
+    private final SureStack araclar;
 
     private final Label lblSaat = new Label();
     private final Label lblDurum = new Label("Hazır");
     private final ListView<String> logListesi = new ListView<>();
-
-    public SimulasyonPaneli(SureKontrol kontrol, GeriAlma geriAlma, List<ParkArac> araclar) {
+    private Runnable geriAlSonrasi = () -> {};
+    public SimulasyonPaneli(SureKontrol kontrol, GeriAlma geriAlma, SureStack araclar) {
         this.kontrol = kontrol;
         this.geriAlma = geriAlma;
         this.araclar = araclar;
@@ -32,7 +32,7 @@ public class SimulasyonPaneli extends VBox {
         lblSaat.setStyle("-fx-text-fill: #81c784; -fx-font-size: 14px;");
         lblDurum.setStyle("-fx-text-fill: #b0bec5;");
         lblDurum.setWrapText(true);
-        logListesi.setStyle("-fx-control-inner-background: #16264;");
+        logListesi.setStyle("-fx-control-inner-background: #16264f;");
 
         Button btnSaat = butonOlustur("+1 Saat İleri Sar", "#64b5f6");
         Button btnTest = butonOlustur("BildirimTesti", "#ffb74d");
@@ -61,11 +61,17 @@ public class SimulasyonPaneli extends VBox {
     }
     private void geriAl() {
         Islem islem = geriAlma.geriAl();
-        lblDurum.setText(islem == null ? "Geri alınacak işlem yok." : "Geri alındı " + islem);
+        lblDurum.setText(islem == null ? "Geri alınacak işlem yok." : "Geri alındı: " + islem);
+        geriAlSonrasi.run();
+    }
+
+    public void setGeriAlSonrasi(Runnable geriAlSonrasi){
+        this.geriAlSonrasi = geriAlSonrasi;
     }
     public void yenile() {
         lblSaat.setText("Sistem saati: " + SimulasyonSaat.now().format(FORMAT));
-        logListesi.getItems().clear();;
+        logListesi.getItems().clear();
+
         for (BildirimKaydi kayit : kontrol.getLog().tumKayitlar()){
             logListesi.getItems().add(kayit.toString());
         }

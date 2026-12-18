@@ -1,5 +1,5 @@
 import java.time.LocalDateTime;
-import java.util.List;
+
 
 public class SureKontrol {
     private final Telegram telegram;
@@ -11,11 +11,11 @@ public class SureKontrol {
     }
 
 
-    public int kontrolEt(List<ParkArac> araclar) {
+    public int kontrolEt(SureStack araclar) {
         LocalDateTime simdi = SimulasyonSaat.now();
         int gonderilenSayisi = 0;
 
-        for (ParkArac arac : araclar) {
+        for (ParkArac arac : araclar.tumAraclar()) {
 
             if (arac.isBildirimGonderildi()) {
                 continue;
@@ -35,7 +35,7 @@ public class SureKontrol {
         return gonderilenSayisi;
     }
 
-    public int saatIlerletVeKontrolEt(List<ParkArac> araclar) {
+    public int saatIlerletVeKontrolEt(SureStack araclar) {
         SimulasyonSaat.fastForwardOneHour();
         return kontrolEt(araclar);
     }

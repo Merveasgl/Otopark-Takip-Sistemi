@@ -1,6 +1,4 @@
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.List;
 import java.io.FileInputStream;
 import java.util.Properties;
 
@@ -18,10 +16,10 @@ public class TestSureKontrol {
         BildirimLog log = new BildirimLog();
         SureKontrol kontrol = new SureKontrol(telegram, log);
 
-        List<ParkArac> araclar = new ArrayList<>();
-        araclar.add(new ParkArac("44 ABC 123", 30));
-        araclar.add(new ParkArac("34 XYZ 789", 90));
-        araclar.add(new ParkArac("06 DEF 567", 180));
+        SureStack araclar = new SureStack();
+        araclar.push(new ParkArac("44 ABC 123", 30));
+        araclar.push(new ParkArac("34 XYZ 789", 90));
+        araclar.push(new ParkArac("06 DEF 567", 180));
 
         System.out.println("Başlangıç: " + SimulasyonSaat.now());
         System.out.println("Gönderilen: " + kontrol.kontrolEt(araclar));
