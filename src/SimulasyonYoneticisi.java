@@ -9,6 +9,9 @@ public class SimulasyonYoneticisi {
     private final SureStack sureler = new SureStack();
     private final SureStack araclar = new SureStack();
     private final SimulasyonPaneli panel;
+    private static final int EN_AZ_SURE = 1;
+    private static final int EN_FAZLA_SURE = 24;
+
 
     public SimulasyonYoneticisi(OtoparkBagliListe liste, Runnable ekraniYenile) {
         this.liste = liste;
@@ -24,8 +27,12 @@ public class SimulasyonYoneticisi {
             return panel;
         }
         public boolean sureGecerliMi(String sure) {
+            if (sure == null) {
+                return false;
+            }
             try {
-                return Integer.parseInt(sure.trim()) > 0;
+                int saat = Integer.parseInt(sure.trim()) ;
+                return saat >= EN_AZ_SURE && saat <= EN_FAZLA_SURE;
             } catch (NumberFormatException e) {
                 return false;
             }
@@ -36,7 +43,8 @@ public class SimulasyonYoneticisi {
             }
             boolean eklendi = geriAlma.aracEkle(plaka, parkYeriNo, aracSahibi, girisSaati);
             if (eklendi) {
-                sureler.push(new ParkArac(plaka, Integer.parseInt(sure.trim())));
+                int dakika = Integer.parseInt(sure.trim()) * 60;
+                sureler.push(new ParkArac(plaka, dakika));
                 araclariGuncelle();
             }
             return eklendi;
