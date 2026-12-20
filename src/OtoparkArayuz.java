@@ -140,10 +140,25 @@ public class OtoparkArayuz extends Application {
 
         btnYikamaEkle.setOnAction(e -> {
             String plaka = txtYikamaPlaka.getText().trim().toUpperCase();
+
+            // 1. Bos plaka kontrolu
             if (plaka.isEmpty()) {
                 lblYikamaDurum.setText("Lutfen plaka giriniz.");
                 return;
             }
+
+            // 2. Uzunluk ve karakter kontrolu (5-12 karakter, sadece harf/rakam/bosluk)
+            if (plaka.length() < 5 || plaka.length() > 12 || !plaka.matches("[A-Z0-9 ]+")) {
+                lblYikamaDurum.setText("Gecersiz plaka! (5-12 karakter, harf/rakam)");
+                return;
+            }
+
+            // 3. Ayni plaka zaten sirada mi kontrolu
+            if (yikamaKuyrugu.kuyruktaVarMi(plaka)) {
+                lblYikamaDurum.setText(plaka + " zaten yikama sirasinda!");
+                return;
+            }
+
             yikamaKuyrugu.ekle(plaka);
             txtYikamaPlaka.clear();
             yikamaListesiniYenile();
