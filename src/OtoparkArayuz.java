@@ -203,21 +203,49 @@ public class OtoparkArayuz extends Application {
         stage.show();
     }
 
-    private void aracEkleIslemi() {
-        String plaka = txtPlaka.getText().trim().toUpperCase();
-        String parkYeri = txtParkYeri.getText().trim().toUpperCase();
+private void aracEkleIslemi() {
+        // 0. Kapasite kontrolu (Otopark tamamen doluysa hic ugrasma)
+        if (otopark.getAracSayisi() >= otopark.getKapasite()) {
+            durumGoster("Otopark tamamen dolu (" + otopark.getKapasite() + "/" + otopark.getKapasite() + ")!", "#ef5350");
+            return;
+        }
+
+        String plaka = txtPlaka.getText().trim();
+        String parkYeri = txtParkYeri.getText().trim();
         String sahip = txtSahip.getText().trim();
         String saat = txtSaat.getText().trim();
 
+        // 1. Bos alan kontrolu
         if (plaka.isEmpty() || parkYeri.isEmpty() || sahip.isEmpty() || saat.isEmpty()) {
-            durumGoster("Lutfen tum alanlari doldurun.", "#ef5350");
-            return;
-        }
-        if (!parkKutulari.containsKey(parkYeri)) {
-            durumGoster("Gecersiz park yeri! A-01 ile A-10 arasinda olmali.", "#ef5350");
+            durumGoster("Lütfen tüm alanları doldurun.", "#ef5350");
             return;
         }
 
+        // 2. Resmi TR Plaka kontrolu
+        if (!gecerliPlakaMi(plaka)) {
+            durumGoster("Geçersiz plaka! Büyük harf ve tek boşlukla yazın (Örn: 44 AB 123).", "#ef5350");
+            return;
+        }
+
+        // 3. Park yeri kontrolu (Sadece buyuk harfle A-01 ... A-10)
+        if (!parkKutulari.containsKey(parkYeri)) {
+            durumGoster("Geçersiz park yeri! Büyük harfle A-01 ile A-10 arası girin.", "#ef5350");
+            return;
+        }
+
+        // 4. Arac sahibi kontrolu (Gercek Ad Soyad)
+        if (!gecerliIsimMi(sahip)) {
+            durumGoster("Geçersiz ad soyad! Baş harfleri büyük gerçek Ad Soyad girin (Örn: Ali Yılmaz).", "#ef5350");
+            return;
+        }
+
+        // 5. Giris saati kontrolu (00:00 - 23:59)
+        if (!saat.matches("^([01]\\d|2[0-3]):[0-5]\\d$")) {
+            durumGoster("Geçersiz saat! 00:00 - 23:59 arası SS:DD formatında girin (Örn: 10:00).", "#ef5350");
+            return;
+        }
+
+        // 6. Ekleme ve mukerrerlik (ayni plaka / dolu yer) kontrolu
         boolean eklendi = otopark.aracEkle(plaka, parkYeri, sahip, saat);
         if (eklendi) {
             otopark.dosyayaKaydet(DOSYA_YOLU);
@@ -225,9 +253,102 @@ public class OtoparkArayuz extends Application {
             formuTemizle();
             durumGoster(plaka + " (" + parkYeri + ") eklendi.", "#81c784");
         } else {
-            durumGoster("Eklenemedi: Plaka veya park yeri zaten dolu.", "#ef5350");
+            durumGoster("Eklenemedi: Bu plaka zaten otoparkta veya " + parkYeri + " dolu.", "#ef5350");
         }
     }
+
+    private void aracSilIslemi() {
+        if (otopark.getAracSayisi() == 0) {
+            durumGoster("Otopark zaten boş, silinecek araç yok.", "#ef5350");
+            return;
+        }
+
+        String plaka = txtPlaka.getText().trim();
+        if (plaka.isEmpty()) {
+            durumGoster("Silmek için plaka girin veya dolu kutuya tıklayın.", "#ef5350");
+            return;
+        }
+
+        if (!gecerliPlakaMi(plaka)) {
+            durumGoster("Geçersiz plaka formatı! Örn: 44 AB 123", "#ef5350");
+            return;
+        }
+
+        boolean silindi = otopark.aracSil(plaka);
+        if (silindi) {
+            otopark.dosyayaKaydet(DOSYA_YOLU);
+            izgarayiGuncelle();
+            formuTemizle();
+            durumGoster(plaka + " otoparktan silindi.", "#81c784");
+        } else {
+            durumGoster("Bu plaka otoparkta bulunamadı: " + plaka, "#ef5350");
+        }
+    }
+
+    private boolean gecerliPlakaMi(String plaka) {
+        // 01-81 il kodu + (1 harf 4 rakam | 2 harf 3-4 rakam | 3 harf 2-3 rakam)
+        // Q, W, X ve Turkce harfler (C, G, I, O, S, U haric) yasak; kucuk harf ve birlesik yazim yasak
+        if (!plaka.matches("^(0[1-9]|[1-7][0-9]|8[01]) ([A-PR-VYZ]{1} \\d{4}|[A-PR-VYZ]{2} \\d{3,4}|[A-PR-VYZ]{3} \\d{2,3})$")) {
+            return false;
+        }
+        // Sondaki sayi kismi tamamen sifir olamaz (Orn: 44 AB 000, 44 A 0000)
+        String[] parcalar = plaka.split(" ");
+        if (parcalar[2].matches("^0+$")) {
+            return false;
+        }
+        return true;
+    }
+
+    private boolean gecerliIsimMi(String isim) {
+        // En az 2, en fazla 4 kelime; tek bosluk; her kelime buyuk harfle baslayip kucuk devam etmeli (2-20 harf)
+        if (!isim.matches("^[A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}( [A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}){1,3}$")) {
+            return false;
+        }
+        String[] kelimeler = isim.split(" ");
+        for (String kelime : kelimeler) {
+            // Her kelimede en az 1 sesli harf olmali (Dxhj, Dghxj yasak)
+            if (!kelime.matches(".*[aeıioöuüAEIİOÖUÜ].*")) {
+                return false;
+            }
+            // Yan yana 3 ayni harf yasak (Aaa, Kkk)
+            if (kelime.matches(".*([a-zA-ZçÇğĞıİöÖşŞüÜ])\\1\\1.*")) {
+                return false;
+            }
+            // Yan yana 4 veya daha fazla sessiz harf yasak (Asdfg, Dghxj, Qwerty)
+            if (kelime.matches(".*[bcçdfgğhjklmnprsştvyzBCÇDFGĞHJKLMNPRSŞTVYZ]{4,}.*")) {
+                return false;
+            }
+            // Yan yana 3 veya daha fazla sesli harf yasak (Aei, Ouu)
+            if (kelime.matches(".*[aeıioöuüAEIİOÖUÜ]{3,}.*")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean gecerliIsimMi(String isim) {
+        // Sadece tek boslukla ayrilmis en az 2 kelime, her kelime buyuk harfle baslayip kucuk devam etmeli
+        if (!isim.matches("^[A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}( [A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19})+$")) {
+            return false;
+        }
+        String[] kelimeler = isim.split(" ");
+        for (String kelime : kelimeler) {
+            // Her kelimede en az 1 sesli harf olmali (dxhj, dghxj gibi girisleri engeller)
+            if (!kelime.matches(".*[aeıioöuüAEIİOÖUÜ].*")) {
+                return false;
+            }
+            // Yan yana 3 ayni harf yasak (Aaa, Kkk)
+            if (kelime.matches(".*([a-zA-ZçÇğĞıİöÖşŞüÜ])\\1\\1.*")) {
+                return false;
+            }
+            // Yan yana 4 veya daha fazla sessiz harf yasak (Asdfg, Dghxj)
+            if (kelime.matches(".*[bcçdfgğhjklmnprsştvyzBCÇDFGĞHJKLMNPRSŞTVYZ]{4,}.*")) {
+                return false;
+            }
+        }
+        return true;
+    }
+
 
     private void aracSilIslemi() {
         String plaka = txtPlaka.getText().trim().toUpperCase();
