@@ -1,3 +1,6 @@
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import javafx.application.Application;
@@ -20,9 +23,19 @@ import javafx.stage.Stage;
 public class OtoparkArayuz extends Application {
 
     private static final String DOSYA_YOLU = "otopark.otk";
+    private static final String GECMIS_DOSYA_YOLU = "islemGecmisi.txt";
     private OtoparkBagliListe otopark = new OtoparkBagliListe(10);
+    private PlakaHashTablosu plakaHash = new PlakaHashTablosu();
+    private SorgulamaServisi sorgulamaServisi =
+            new SorgulamaServisi(otopark, plakaHash);
+    // Tamamlanan park islemlerini tutar
+    private ArrayList<ParkIslemKaydi> islemGecmisi = new ArrayList<>();
+    // Toplam otopark gelirini tutar
+    private long toplamGelir = 0;
     private Map<String, Label> parkKutulari = new HashMap<>();
     private Label lblDoluluk = new Label("Doluluk: 0 / 10");
+    private Label lblGelir = new Label("Toplam Gelir: 0 TL");
+    private Label lblAracSayisi = new Label("Aktif Araç: 0");   
     private Label lblDurum = new Label("");
 
     // Selin'in oto yikama kuyrugu bilesenleri
@@ -38,6 +51,13 @@ public class OtoparkArayuz extends Application {
     @Override
     public void start(Stage stage) {
         otopark.dosyadanYukle(DOSYA_YOLU);
+        // Dosyadan yuklenen araclari hash tablosuna ekle
+        ParkDugum mevcut = otopark.getBas();
+
+        while (mevcut != null) {
+            plakaHash.ekle(mevcut);
+            mevcut = mevcut.sonraki;
+        }
 
         BorderPane anaPanel = new BorderPane();
         anaPanel.setPadding(new Insets(15));
@@ -52,10 +72,80 @@ public class OtoparkArayuz extends Application {
         Region bosluk = new Region();
         HBox.setHgrow(bosluk, Priority.ALWAYS);
 
-        HBox ustBar = new HBox(10, baslik, bosluk, lblDoluluk);
+        HBox ustBar = new HBox(10, baslik, bosluk, lblDoluluk, lblAracSayisi, lblGelir);
+        lblAracSayisi.setStyle("-fx-text-fill: #64b5f6; -fx-font-size: 13px; -fx-font-weight: bold;");
+        lblGelir.setStyle("-fx-text-fill: #ffca28; -fx-font-size: 13px; -fx-font-weight: bold;");
         ustBar.setAlignment(Pos.CENTER_LEFT);
         ustBar.setPadding(new Insets(0, 5, 15, 5));
         anaPanel.setTop(ustBar);
+        Button btnOtoparkGecmis = new Button("Otopark İşlem Geçmişi");
+        btnOtoparkGecmis.setStyle("-fx-background-color: #3949ab; -fx-text-fill: white; -fx-font-weight: bold;");
+        ustBar.getChildren().add(btnOtoparkGecmis);
+        // Ortalama park suresi butonu
+        Button btnOrtalamaSure = new Button("Ortalama Park Suresi");
+        btnOrtalamaSure.setStyle(
+            "-fx-background-color: #00897b; -fx-text-fill: white; -fx-font-weight: bold;"
+        );
+        ustBar.getChildren().add(btnOrtalamaSure);
+
+        btnOrtalamaSure.setOnAction(e -> {
+            if (islemGecmisi.isEmpty()) {
+                new Alert(Alert.AlertType.INFORMATION,
+                    "Henuz tamamlanmis park islemi yok.").showAndWait();
+                return;
+            }
+
+            long toplamDakika = 0;
+
+            for (ParkIslemKaydi kayit : islemGecmisi) {
+                toplamDakika += kayit.getKalisDakikasi();
+            }
+
+            long ortalama = toplamDakika / islemGecmisi.size();
+            long saat = ortalama / 60;
+            long dakika = ortalama % 60;
+
+            Alert bilgi = new Alert(Alert.AlertType.INFORMATION);
+            bilgi.setTitle("Ortalama Park Suresi");
+            bilgi.setHeaderText("Tamamlanan Islemlerin Ortalamasi");
+            bilgi.setContentText(
+                "Ortalama park suresi: " + saat + " saat " + dakika + " dakika"
+            );
+            bilgi.showAndWait();
+        });
+
+        btnOtoparkGecmis.setOnAction(e -> {
+            StringBuilder metin = new StringBuilder();
+
+            // Islem gecmisini kopyala
+            ArrayList<ParkIslemKaydi> siraliGecmis =
+                new ArrayList<>(islemGecmisi);
+
+            // Ucrete gore buyukten kucuge sirala
+            siraliGecmis.sort((a, b) ->
+                Long.compare(b.getUcret(), a.getUcret())
+            );
+
+            for (ParkIslemKaydi kayit : siraliGecmis) {
+                metin.append("Plaka: ").append(kayit.getPlaka())
+                    .append("\nPark Yeri: ").append(kayit.getParkYeriNo())
+                    .append("\nGiriş: ").append(kayit.getGirisZamani())
+                    .append("\nÇıkış: ").append(kayit.getCikisZamani())
+                    .append("\nÜcret: ").append(kayit.getUcret()).append(" TL")
+                    .append("\n----------------------\n");
+            }
+
+            if (siraliGecmis.isEmpty()) {
+                metin.append("Henüz tamamlanmış otopark işlemi yok.");
+            }
+
+            Alert uyari = new Alert(Alert.AlertType.INFORMATION);
+            uyari.setTitle("Otopark İşlem Geçmişi");
+            uyari.setHeaderText("Ücrete Göre Sıralanmış İşlemler");
+            uyari.setContentText(metin.toString());
+            uyari.getDialogPane().setMinWidth(450);
+            uyari.showAndWait();
+        });
 
         // Sol kisim: Arac giris / silme formu (Nida)
         VBox formPaneli = new VBox(10);
@@ -69,13 +159,34 @@ public class OtoparkArayuz extends Application {
         txtPlaka = kutuOlustur("Plaka (Orn: 44 AB 123)");
         txtParkYeri = kutuOlustur("Park Yeri (Orn: A-01)");
         txtSahip = kutuOlustur("Arac Sahibi");
-        txtSaat = kutuOlustur("Giris Saati (Orn: 10:00)");
+        txtSaat = kutuOlustur("Giris Saati (Otomatik)");
+        txtSaat.setEditable(false);
 
         Button btnEkle = new Button("Arac Ekle");
         btnEkle.setMaxWidth(Double.MAX_VALUE);
         btnEkle.setStyle("-fx-background-color: #2e7d32; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8;");
 
         Button btnSil = new Button("Arac Sil");
+        // Plaka sorgulama butonu
+        Button btnPlakaAra = new Button("Plakaya Gore Ara");
+        btnPlakaAra.setMaxWidth(Double.MAX_VALUE);
+        btnPlakaAra.setStyle("-fx-background-color: #3949ab; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8;");
+        
+        
+        // Aktif araclari listeleme butonu
+        Button btnAktifListele = new Button("Aktif Araclari Listele");
+        btnAktifListele.setMaxWidth(Double.MAX_VALUE);
+        btnAktifListele.setStyle("-fx-background-color: #00897b; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding:8;");
+
+        // Tarih araligina gore sorgulama butonu
+        Button btnTarihAra = new Button("Tarihe Gore Islem Ara");
+        btnTarihAra.setMaxWidth(Double.MAX_VALUE);
+        btnTarihAra.setStyle("-fx-background-color: #6a1b9a; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8;");
+        
+        // Park yeri sorgulama butonu
+        Button btnParkYeriAra = new Button("Park Yerine Gore Ara");
+        btnParkYeriAra.setMaxWidth(Double.MAX_VALUE);
+        btnParkYeriAra.setStyle("-fx-background-color: #3949ab; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8;");
         btnSil.setMaxWidth(Double.MAX_VALUE);
         btnSil.setStyle("-fx-background-color: #c62828; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8;");
 
@@ -84,8 +195,178 @@ public class OtoparkArayuz extends Application {
 
         btnEkle.setOnAction(e -> aracEkleIslemi());
         btnSil.setOnAction(e -> aracSilIslemi());
+        // Plakaya gore arac sorgulama
+        btnPlakaAra.setOnAction(e -> {
+            String plaka = txtPlaka.getText().trim().toUpperCase();
 
-        formPaneli.getChildren().addAll(formBaslik, txtPlaka, txtParkYeri, txtSahip, txtSaat, btnEkle, btnSil, lblDurum);
+            if (plaka.isEmpty()) {
+                durumGoster("Lutfen sorgulanacak plakayi girin.", "#ef5350");
+                return;
+            }
+
+            ParkDugum arac = sorgulamaServisi.plakaAra(plaka);
+
+            if (arac != null) {
+                Alert bilgi = new Alert(Alert.AlertType.INFORMATION);
+                bilgi.setTitle("Plaka Sorgulama");
+                bilgi.setHeaderText("Arac Bulundu");
+                bilgi.setContentText(
+                    "Plaka: " + arac.plaka +
+                    "\nPark Yeri: " + arac.parkYeriNo +
+                    "\nArac Sahibi: " + arac.aracSahibi +
+                    "\nGiris Saati: " + arac.girisSaati
+                );
+                bilgi.showAndWait();
+            } else {
+                durumGoster("Bu plaka otoparkta bulunamadi.", "#ef5350");
+            }
+        });
+
+        // Park yerine gore arac sorgulama
+        btnParkYeriAra.setOnAction(e -> {
+            String yer = txtParkYeri.getText().trim().toUpperCase();
+
+            if (yer.isEmpty()) {
+                durumGoster("Lutfen park yeri girin.", "#ef5350");
+                return;
+            }
+
+            ParkDugum arac = sorgulamaServisi.parkYeriAra(yer);
+
+            if (arac != null) {
+                Alert bilgi = new Alert(Alert.AlertType.INFORMATION);
+                bilgi.setTitle("Park Yeri Sorgulama");
+                bilgi.setHeaderText("Arac Bulundu");
+                bilgi.setContentText(
+                    "Park Yeri: " + arac.parkYeriNo +
+                    "\nPlaka: " + arac.plaka +
+                    "\nArac Sahibi: " + arac.aracSahibi +
+                    "\nGiris Saati: " + arac.girisSaati
+                );
+                bilgi.showAndWait();
+            } else {
+                durumGoster("Bu park yerinde arac bulunamadi.", "#ef5350");
+            }
+        });
+
+        // Aktif araclari listeleme
+        btnAktifListele.setOnAction(e -> {
+            ArrayList<ParkDugum> siraliAraclar = new ArrayList<>();
+
+            ParkDugum gezici = otopark.getBas();
+
+            while (gezici != null) {
+                siraliAraclar.add(gezici);
+                gezici = gezici.sonraki;
+            }
+
+            DateTimeFormatter format =
+                DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
+
+            siraliAraclar.sort((a, b) ->
+                LocalDateTime.parse(a.girisSaati, format)
+                .compareTo(LocalDateTime.parse(b.girisSaati, format))
+            );
+
+            StringBuilder metin = new StringBuilder();
+
+            for (ParkDugum arac : siraliAraclar) {
+                metin.append("Plaka: ").append(arac.plaka)
+                    .append("\nPark Yeri: ").append(arac.parkYeriNo)
+                    .append("\nArac Sahibi: ").append(arac.aracSahibi)
+                    .append("\nGiris Saati: ").append(arac.girisSaati)
+                    .append("\n-------------------------\n");
+            }
+
+            if (siraliAraclar.isEmpty()) {
+                metin.append("Otoparkta aktif arac bulunmuyor.");
+            }
+
+            Alert bilgi = new Alert(Alert.AlertType.INFORMATION);
+            bilgi.setTitle("Aktif Araclar");
+            bilgi.setHeaderText("Giris Saatine Gore Sirali Araclar");
+            bilgi.setContentText(metin.toString());
+            bilgi.getDialogPane().setMinWidth(400);
+            bilgi.showAndWait();
+        });
+        btnTarihAra.setOnAction(e -> {
+            javafx.scene.control.TextInputDialog baslangicDialog =
+                new javafx.scene.control.TextInputDialog();
+            baslangicDialog.setTitle("Tarih Sorgulama");
+            baslangicDialog.setHeaderText("Baslangic tarihini girin");
+            baslangicDialog.setContentText("Tarih (gg.AA.yyyy):");
+
+            java.util.Optional<String> baslangic =
+                baslangicDialog.showAndWait();
+            if (!baslangic.isPresent()) return;
+
+            javafx.scene.control.TextInputDialog bitisDialog =
+                new javafx.scene.control.TextInputDialog();
+            bitisDialog.setTitle("Tarih Sorgulama");
+            bitisDialog.setHeaderText("Bitis tarihini girin");
+            bitisDialog.setContentText("Tarih (gg.AA.yyyy):");
+
+            java.util.Optional<String> bitis = bitisDialog.showAndWait();
+            if (!bitis.isPresent()) return;
+
+            try {
+                DateTimeFormatter format =
+                    DateTimeFormatter.ofPattern("dd.MM.yyyy");
+
+                java.time.LocalDate ilkTarih =
+                    java.time.LocalDate.parse(baslangic.get(), format);
+                java.time.LocalDate sonTarih =
+                    java.time.LocalDate.parse(bitis.get(), format);
+
+                if (sonTarih.isBefore(ilkTarih)) {
+                    new Alert(Alert.AlertType.WARNING,
+                        "Bitis tarihi baslangic tarihinden once olamaz.")
+                        .showAndWait();
+                    return;
+                }
+
+                StringBuilder metin = new StringBuilder();
+                int sayac = 0;
+
+                for (ParkIslemKaydi kayit : islemGecmisi) {
+                    java.time.LocalDate cikis =
+                        kayit.getCikisZamani().toLocalDate();
+
+                    if (!cikis.isBefore(ilkTarih) &&
+                        !cikis.isAfter(sonTarih)) {
+
+                        metin.append("Plaka: ").append(kayit.getPlaka())
+                            .append("\nPark Yeri: ").append(kayit.getParkYeriNo())
+                            .append("\nGiris: ").append(kayit.getGirisZamani())
+                            .append("\nCikis: ").append(kayit.getCikisZamani())
+                            .append("\nUcret: ").append(kayit.getUcret())
+                            .append(" TL\n----------------------\n");
+
+                        sayac++;
+                    }
+                }
+
+                if (sayac == 0) {
+                    metin.append("Bu tarih araliginda islem bulunamadi.");
+                }
+
+                Alert bilgi = new Alert(Alert.AlertType.INFORMATION);
+                bilgi.setTitle("Tarih Araligina Gore Islemler");
+                bilgi.setHeaderText("Bulunan Islem Sayisi: " + sayac);
+                bilgi.setContentText(metin.toString());
+                bilgi.getDialogPane().setMinWidth(450);
+                bilgi.showAndWait();
+
+            } catch (java.time.format.DateTimeParseException ex) {
+                new Alert(Alert.AlertType.ERROR,
+                    "Tarih formati hatali! Ornek: 20.12.2026")
+                    .showAndWait();
+            }
+        });
+        formPaneli.getChildren().addAll(
+            formBaslik, txtPlaka, txtParkYeri, txtSahip, txtSaat,
+            btnEkle, btnSil, btnPlakaAra, btnParkYeriAra,btnAktifListele, btnTarihAra, lblDurum
+        );
         anaPanel.setLeft(formPaneli);
 
         // Orta kisim: Park yeri izgarasi (A-01 ... A-10)
@@ -195,6 +476,7 @@ public class OtoparkArayuz extends Application {
         );
         anaPanel.setRight(yikamaPaneli);
 
+        gecmisiDosyadanYukle();
         izgarayiGuncelle();
 
         Scene sahne = new Scene(anaPanel, 1140, 520);
@@ -203,87 +485,117 @@ public class OtoparkArayuz extends Application {
         stage.show();
     }
 
-private void aracEkleIslemi() {
-        // 0. Kapasite kontrolu (Otopark tamamen doluysa hic ugrasma)
-        if (otopark.getAracSayisi() >= otopark.getKapasite()) {
-            durumGoster("Otopark tamamen dolu (" + otopark.getKapasite() + "/" + otopark.getKapasite() + ")!", "#ef5350");
-            return;
-        }
+        private void aracEkleIslemi() {
+                // 0. Kapasite kontrolu (Otopark tamamen doluysa hic ugrasma)
+                if (otopark.getAracSayisi() >= otopark.getKapasite()) {
+                    durumGoster("Otopark tamamen dolu (" + otopark.getKapasite() + "/" + otopark.getKapasite() + ")!", "#ef5350");
+                    return;
+                }
 
-        String plaka = txtPlaka.getText().trim();
-        String parkYeri = txtParkYeri.getText().trim();
-        String sahip = txtSahip.getText().trim();
-        String saat = txtSaat.getText().trim();
+                String plaka = txtPlaka.getText().trim();
+                String parkYeri = txtParkYeri.getText().trim();
+                String sahip = txtSahip.getText().trim();
+                String saat = java.time.LocalDateTime.now().format(
+                    java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
+                );
+                txtSaat.setText(saat);
 
-        // 1. Bos alan kontrolu
-        if (plaka.isEmpty() || parkYeri.isEmpty() || sahip.isEmpty() || saat.isEmpty()) {
-            durumGoster("Lütfen tüm alanları doldurun.", "#ef5350");
-            return;
-        }
+                // 1. Bos alan kontrolu
+                if (plaka.isEmpty() || parkYeri.isEmpty() || sahip.isEmpty() || saat.isEmpty()) {
+                    durumGoster("Lütfen tüm alanları doldurun.", "#ef5350");
+                    return;
+                }
 
-        // 2. Resmi TR Plaka kontrolu
-        if (!gecerliPlakaMi(plaka)) {
-            durumGoster("Geçersiz plaka! Büyük harf ve tek boşlukla yazın (Örn: 44 AB 123).", "#ef5350");
-            return;
-        }
+                // 2. Resmi TR Plaka kontrolu
+                if (!gecerliPlakaMi(plaka)) {
+                    durumGoster("Geçersiz plaka! Büyük harf ve tek boşlukla yazın (Örn: 44 AB 123).", "#ef5350");
+                    return;
+                }
 
-        // 3. Park yeri kontrolu (Sadece buyuk harfle A-01 ... A-10)
-        if (!parkKutulari.containsKey(parkYeri)) {
-            durumGoster("Geçersiz park yeri! Büyük harfle A-01 ile A-10 arası girin.", "#ef5350");
-            return;
-        }
+                // 3. Park yeri kontrolu (Sadece buyuk harfle A-01 ... A-10)
+                if (!parkKutulari.containsKey(parkYeri)) {
+                    durumGoster("Geçersiz park yeri! Büyük harfle A-01 ile A-10 arası girin.", "#ef5350");
+                    return;
+                }
 
-        // 4. Arac sahibi kontrolu (Gercek Ad Soyad)
-        if (!gecerliIsimMi(sahip)) {
-            durumGoster("Geçersiz ad soyad! Baş harfleri büyük gerçek Ad Soyad girin (Örn: Ali Yılmaz).", "#ef5350");
-            return;
-        }
+                // 4. Arac sahibi kontrolu (Gercek Ad Soyad)
+                if (!gecerliIsimMi(sahip)) {
+                    durumGoster("Geçersiz ad soyad! Baş harfleri büyük gerçek Ad Soyad girin (Örn: Ali Yılmaz).", "#ef5350");
+                    return;
+                }
 
-        // 5. Giris saati kontrolu (00:00 - 23:59)
-        if (!saat.matches("^([01]\\d|2[0-3]):[0-5]\\d$")) {
-            durumGoster("Geçersiz saat! 00:00 - 23:59 arası SS:DD formatında girin (Örn: 10:00).", "#ef5350");
-            return;
-        }
+                // 6. Ekleme ve mukerrerlik (ayni plaka / dolu yer) kontrolu
+                boolean eklendi = otopark.aracEkle(plaka, parkYeri, sahip, saat);
+                if (eklendi) {
+                    ParkDugum eklenenArac = otopark.aracAra(plaka);
+                    plakaHash.ekle(eklenenArac);
 
-        // 6. Ekleme ve mukerrerlik (ayni plaka / dolu yer) kontrolu
-        boolean eklendi = otopark.aracEkle(plaka, parkYeri, sahip, saat);
-        if (eklendi) {
-            otopark.dosyayaKaydet(DOSYA_YOLU);
-            izgarayiGuncelle();
-            formuTemizle();
-            durumGoster(plaka + " (" + parkYeri + ") eklendi.", "#81c784");
-        } else {
-            durumGoster("Eklenemedi: Bu plaka zaten otoparkta veya " + parkYeri + " dolu.", "#ef5350");
-        }
-    }
+                    otopark.dosyayaKaydet(DOSYA_YOLU);
+                    izgarayiGuncelle();
+                    formuTemizle();
+                    durumGoster(plaka + " (" + parkYeri + ") eklendi.", "#81c784");
+                } else {
+                    durumGoster("Eklenemedi: Bu plaka zaten otoparkta veya " + parkYeri + " dolu.", "#ef5350");
+                }
+            }
 
-    private void aracSilIslemi() {
-        if (otopark.getAracSayisi() == 0) {
-            durumGoster("Otopark zaten boş, silinecek araç yok.", "#ef5350");
-            return;
-        }
+        private void aracSilIslemi() {
+            String plaka = txtPlaka.getText().trim().toUpperCase();
 
-        String plaka = txtPlaka.getText().trim();
-        if (plaka.isEmpty()) {
-            durumGoster("Silmek için plaka girin veya dolu kutuya tıklayın.", "#ef5350");
-            return;
-        }
+            if (plaka.isEmpty()) {
+                durumGoster("Silmek için plaka girin.", "#ef5350");
+                return;
+            }
 
-        if (!gecerliPlakaMi(plaka)) {
-            durumGoster("Geçersiz plaka formatı! Örn: 44 AB 123", "#ef5350");
-            return;
-        }
+            ParkDugum arac = otopark.aracAra(plaka);
 
-        boolean silindi = otopark.aracSil(plaka);
-        if (silindi) {
-            otopark.dosyayaKaydet(DOSYA_YOLU);
-            izgarayiGuncelle();
-            formuTemizle();
-            durumGoster(plaka + " otoparktan silindi.", "#81c784");
-        } else {
-            durumGoster("Bu plaka otoparkta bulunamadı: " + plaka, "#ef5350");
+            if (arac == null) {
+                durumGoster("Bu plaka otoparkta bulunamadı: " + plaka, "#ef5350");
+                return;
+            }
+
+            try {
+                DateTimeFormatter format =
+                    DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
+
+                LocalDateTime girisZamani =
+                    LocalDateTime.parse(arac.girisSaati, format);
+
+                LocalDateTime cikisZamani = LocalDateTime.now();
+
+                ParkIslemKaydi kayit = new ParkIslemKaydi(
+                    arac.plaka,
+                    arac.parkYeriNo,
+                    arac.aracSahibi,
+                    girisZamani,
+                    cikisZamani
+                );
+
+                boolean silindi = otopark.aracSil(plaka);
+
+                if (silindi) {
+                    plakaHash.sil(plaka);
+                    islemGecmisi.add(kayit);
+                    toplamGelir += kayit.getUcret();
+
+                    gecmisiDosyayaKaydet();
+                    otopark.dosyayaKaydet(DOSYA_YOLU);
+                    izgarayiGuncelle();
+                    formuTemizle();
+
+                    durumGoster(
+                        plaka + " çıkış yaptı. Otopark ücreti: "
+                        + kayit.getUcret() + " TL",
+                        "#81c784"
+                    );
+                } else {
+                    durumGoster("Araç silinemedi: " + plaka, "#ef5350");
+                }
+
+            } catch (java.time.format.DateTimeParseException e) {
+                durumGoster("Giriş saati formatı hatalı!", "#ef5350");
+            }
         }
-    }
 
     private boolean gecerliPlakaMi(String plaka) {
         // 01-81 il kodu + (1 harf 4 rakam | 2 harf 3-4 rakam | 3 harf 2-3 rakam)
@@ -368,6 +680,8 @@ private void aracEkleIslemi() {
         }
 
         lblDoluluk.setText("Doluluk: " + otopark.getAracSayisi() + " / " + otopark.getKapasite());
+        lblAracSayisi.setText("Aktif Araç: " + otopark.getAracSayisi());
+        lblGelir.setText("Toplam Gelir: " + toplamGelir + " TL");
     }
 
     private void yikamaListesiniYenile() {
@@ -400,6 +714,57 @@ private void aracEkleIslemi() {
         return tf;
     }
 
+    private void gecmisiDosyayaKaydet() {
+        try (java.io.PrintWriter yazici =
+                new java.io.PrintWriter(GECMIS_DOSYA_YOLU)) {
+
+            for (ParkIslemKaydi kayit : islemGecmisi) {
+                yazici.println(
+                    kayit.getPlaka() + ";" +
+                    kayit.getParkYeriNo() + ";" +
+                    kayit.getAracSahibi() + ";" +
+                    kayit.getGirisZamani() + ";" +
+                    kayit.getCikisZamani() + ";" +
+                    kayit.getKalisDakikasi() + ";" +
+                    kayit.getUcret()
+                );
+            }
+
+        } catch (Exception e) {
+            System.out.println("Gecmis kaydedilemedi: " + e.getMessage());
+        }
+    }
+
+    private void gecmisiDosyadanYukle() {
+        java.io.File dosya = new java.io.File(GECMIS_DOSYA_YOLU);
+
+        if (!dosya.exists()) {
+            return;
+        }
+
+        try (java.util.Scanner okuyucu = new java.util.Scanner(dosya)) {
+            while (okuyucu.hasNextLine()) {
+                String[] parcalar = okuyucu.nextLine().split(";");
+
+                if (parcalar.length != 7) {
+                    continue;
+                }
+
+                ParkIslemKaydi kayit = new ParkIslemKaydi(
+                    parcalar[0],
+                    parcalar[1],
+                    parcalar[2],
+                    java.time.LocalDateTime.parse(parcalar[3]),
+                    java.time.LocalDateTime.parse(parcalar[4])
+                );
+
+                islemGecmisi.add(kayit);
+                toplamGelir += kayit.getUcret();
+            }
+        } catch (Exception e) {
+            System.out.println("Gecmis okunamadi: " + e.getMessage());
+        }
+    }
     public static void main(String[] args) {
         launch(args);
     }
