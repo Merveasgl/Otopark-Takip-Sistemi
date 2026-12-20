@@ -456,7 +456,7 @@ public class OtoparkArayuz extends Application {
             if (sure < 1) {
                 sure = 1;
             }
-            double ucret = yikamaKuyrugu.ucretHesapla(ilk, 25.0);
+            double ucret = yikamaKuyrugu.ucretHesapla(ilk, 2.0);
             AracDugum cikan = yikamaKuyrugu.cikar();
             yikamaKuyrugu.kayitYaz(cikan.plaka, sure, ucret);
             yikamaListesiniYenile();
@@ -597,20 +597,18 @@ public class OtoparkArayuz extends Application {
         }
     }
 
-    private boolean gecerliPlakaMi(String plaka) {
-        // 01-81 il kodu + (1 harf 4 rakam | 2 harf 3-4 rakam | 3 harf 2-3 rakam)
-        // Q, W, X ve Turkce harfler (C, G, I, O, S, U haric) yasak; kucuk harf ve birlesik yazim yasak
-        if (!plaka.matches("^(0[1-9]|[1-7][0-9]|8[01]) ([A-PR-VYZ]{1} \\d{4}|[A-PR-VYZ]{2} \\d{3,4}|[A-PR-VYZ]{3} \\d{2,3})$")) {
+private boolean gecerliPlakaMi(String plaka) {
+        // 01-81 il kodu + opsiyonel bosluk + (1 harf 4 rakam | 2 harf 3-4 rakam | 3 harf 2-4 rakam)
+        if (!plaka.matches("^(0[1-9]|[1-7][0-9]|8[01]) ?([A-PR-VYZ]{1} ?\\d{4}|[A-PR-VYZ]{2} ?\\d{3,4}|[A-PR-VYZ]{3} ?\\d{2,4})$")) {
             return false;
         }
-        // Sondaki sayi kismi tamamen sifir olamaz (Orn: 44 AB 000, 44 A 0000)
+    // Sondaki sayi kismi tamamen sifir olamaz (Orn: 44 AB 000, 44 A 0000)
         String[] parcalar = plaka.split(" ");
-        if (parcalar[2].matches("^0+$")) {
+        if (parcalar.length == 3 && parcalar[2].matches("^0+$")) {
             return false;
         }
         return true;
     }
-
     private boolean gecerliIsimMi(String isim) {
         // En az 2, en fazla 4 kelime; tek bosluk; her kelime buyuk harfle baslayip kucuk devam etmeli (2-20 harf)
         if (!isim.matches("^[A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}( [A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}){1,3}$")) {
