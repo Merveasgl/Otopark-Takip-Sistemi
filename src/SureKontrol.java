@@ -13,27 +13,24 @@ public class SureKontrol {
 
     public int kontrolEt(SureStack araclar) {
         LocalDateTime simdi = SimulasyonSaat.now();
-        int gonderilenSayisi = 0;
-
-        for (ParkArac arac : araclar.tumAraclar()) {
-
-            if (arac.isBildirimGonderildi()) {
-                continue;
-            }
-            if (!arac.suresiDolduMu(simdi)) {
-                continue;
-            }
-            boolean basarili = telegram.sureDolduBildir(arac.getPlaka()) ;
-            log.push(new BildirimKaydi(simdi, arac.getPlaka(), "SURE_DOLDU", basarili)) ;
-
-            if (basarili) {
-                arac.setBildirimGonderildi(true);
-                gonderilenSayisi++;
-            }
+        ParkArac[] liste = araclar.tumAraclar();
+        if (liste.length == 0) {
+            return 0;
         }
 
-        return gonderilenSayisi;
+        String mesaj = "Otopark ucret durumu: ";
+        for (ParkArac arac : liste) {
+            mesaj += "\n" + arac.getPlaka() + ": " + arac.kalisYazisi(simdi ) + ", " + arac.ucret(simdi) + " TL";
+        }
+        boolean basarili = telegram.mesajGonder(mesaj);
+
+        for (ParkArac arac : liste) {
+            log.push(new BildirimKaydi(simdi, arac.getPlaka(), "UCRET " + arac.ucret(simdi) + " TL", basarili));
+        }
+        return basarili ? liste.length : 0;
     }
+
+
 
     public int saatIlerletVeKontrolEt(SureStack araclar) {
         SimulasyonSaat.fastForwardOneHour();
