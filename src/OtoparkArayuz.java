@@ -1,3 +1,4 @@
+
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -45,6 +46,8 @@ public class OtoparkArayuz extends Application {
 
     private TextField txtPlaka;
     private TextField txtParkYeri;
+    private SimulasyonYoneticisi yonetici;
+    private Stage simulasyonPenceresi;
     private TextField txtSahip;
     private TextField txtSaat;
 
@@ -87,6 +90,15 @@ public class OtoparkArayuz extends Application {
             "-fx-background-color: #00897b; -fx-text-fill: white; -fx-font-weight: bold;"
         );
         ustBar.getChildren().add(btnOrtalamaSure);
+        yonetici = new SimulasyonYoneticisi(otopark, () -> {
+            otopark.dosyayaKaydet(DOSYA_YOLU);
+            plakaHashYenile();
+            izgarayiGuncelle();
+        });
+        Button btnSimulasyon = new Button("Simulasyon ve Bildirimler");
+        btnSimulasyon.setStyle("-fx-background-color: #64b5f6; -fx-text-fill: black; -fx-font-weight: bold;");
+        ustBar.getChildren().add(btnSimulasyon);
+        btnSimulasyon.setOnAction(e -> simulasyonPaneliniAc(stage));
 
         btnOrtalamaSure.setOnAction(e -> {
             if (islemGecmisi.isEmpty()) {
@@ -463,6 +475,7 @@ public class OtoparkArayuz extends Application {
             double ucret = yikamaKuyrugu.ucretHesapla(ilk, 2.0);
             AracDugum cikan = yikamaKuyrugu.cikar();
             yikamaKuyrugu.kayitYaz(cikan.plaka, sure, ucret);
+            yonetici.yikamaBitti(cikan.plaka);
             yikamaListesiniYenile();
             lblYikamaDurum.setStyle("-fx-text-fill: #81c784; -fx-font-size: 12px;");
             lblYikamaDurum.setText("Yıkandı: " + cikan.plaka + " (" + sure + " sn - " + ucret + " TL)");
@@ -484,7 +497,7 @@ public class OtoparkArayuz extends Application {
         gecmisiDosyadanYukle();
         izgarayiGuncelle();
 
-        Scene sahne = new Scene(anaPanel, 1140, 520);
+        Scene sahne = new Scene(anaPanel, 1140, 640);
         stage.setTitle("Otopark Takip Sistemi");
         stage.setScene(sahne);
         stage.show();
@@ -500,7 +513,7 @@ public class OtoparkArayuz extends Application {
         String plaka = txtPlaka.getText().trim();
         String parkYeri = txtParkYeri.getText().trim();
         String sahip = txtSahip.getText().trim();
-        String saat = java.time.LocalDateTime.now().format(
+        String saat = SimulasyonSaat.now().format(
             java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
         );
         txtSaat.setText(saat);
@@ -530,7 +543,7 @@ public class OtoparkArayuz extends Application {
         }
 
         // 6. Ekleme ve mukerrerlik (ayni plaka / dolu yer) kontrolu
-        boolean eklendi = otopark.aracEkle(plaka, parkYeri, sahip, saat);
+        boolean eklendi = yonetici.aracEkle(plaka, parkYeri, sahip, saat);
         if (eklendi) {
             ParkDugum eklenenArac = otopark.aracAra(plaka);
             plakaHash.ekle(eklenenArac);
@@ -566,7 +579,7 @@ public class OtoparkArayuz extends Application {
             LocalDateTime girisZamani =
                 LocalDateTime.parse(arac.girisSaati, format);
 
-            LocalDateTime cikisZamani = LocalDateTime.now();
+            LocalDateTime cikisZamani = SimulasyonSaat.now();
 
             ParkIslemKaydi kayit = new ParkIslemKaydi(
                 arac.plaka,
@@ -576,7 +589,7 @@ public class OtoparkArayuz extends Application {
                 cikisZamani
             );
 
-            boolean silindi = otopark.aracSil(plaka);
+            boolean silindi = yonetici.aracSil(plaka);
 
             if (silindi) {
                 plakaHash.sil(plaka);
@@ -659,6 +672,28 @@ public class OtoparkArayuz extends Application {
         txtSahip.clear();
         txtSaat.clear();
         durumGoster(kod + " bos. Yeni arac girebilirsiniz.", "#81c784");
+    }
+
+    private void simulasyonPaneliniAc(Stage anaPencere) {
+        if ( simulasyonPenceresi == null) {
+            simulasyonPenceresi = new Stage();
+            simulasyonPenceresi.setTitle("Simulasyon ve Bildirimler");
+            simulasyonPenceresi.initOwner(anaPencere);
+            simulasyonPenceresi.setScene(new Scene(yonetici.getPanel(), 470, 640));
+        }
+            yonetici.getPanel().yenile();
+            simulasyonPenceresi.show();
+            simulasyonPenceresi.toFront();
+        }
+        private void plakaHashYenile(){
+
+        plakaHash = new PlakaHashTablosu();
+        ParkDugum mevcut = otopark.getBas();
+        while (mevcut != null) {
+            plakaHash.ekle(mevcut);
+            mevcut = mevcut.sonraki;
+        }
+        sorgulamaServisi = new SorgulamaServisi(otopark, plakaHash);
     }
 
     private void izgarayiGuncelle() {

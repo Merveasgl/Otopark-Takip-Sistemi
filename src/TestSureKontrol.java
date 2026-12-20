@@ -17,9 +17,9 @@ public class TestSureKontrol {
         SureKontrol kontrol = new SureKontrol(telegram, log);
 
         SureStack araclar = new SureStack();
-        araclar.push(new ParkArac("44 ABC 123", 30));
-        araclar.push(new ParkArac("34 XYZ 789", 90));
-        araclar.push(new ParkArac("06 DEF 567", 180));
+        araclar.push(new ParkArac("44 ABC 123", SimulasyonSaat.now()));
+        araclar.push(new ParkArac("34 XYZ 789", SimulasyonSaat.now().minusMinutes(90)));
+        araclar.push(new ParkArac("06 DEF 567", SimulasyonSaat.now().minusMinutes(180)));
 
         System.out.println("Başlangıç: " + SimulasyonSaat.now());
         System.out.println("Gönderilen: " + kontrol.kontrolEt(araclar));

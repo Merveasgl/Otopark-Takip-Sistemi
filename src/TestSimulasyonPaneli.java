@@ -19,9 +19,9 @@ public class TestSimulasyonPaneli extends  Application {
         SureStack araclar = new SureStack();
 
         geriAlma.aracEkle("44 ABC 123", "A-01", "Ayse", "11.00");
-        araclar.push(new ParkArac("44 ABC 123", 30));
+        araclar.push(new ParkArac("44 ABC 123", SimulasyonSaat.now()));
         geriAlma.aracEkle("34 XYZ 789", "A-02", "Ali", "12.00");
-        araclar.push(new ParkArac("34 XYZ 789", 90));
+        araclar.push(new ParkArac("34 XYZ 789", SimulasyonSaat.now().minusMinutes(90)));
 
         stage.setTitle("Simülasyon Paneli");
         stage.setScene(new Scene(new SimulasyonPaneli(kontrol, geriAlma, araclar)));

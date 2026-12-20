@@ -1,9 +1,13 @@
+
 import java.time.format.DateTimeFormatter;
+
+
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.layout.VBox;
+
 
 
 
@@ -16,6 +20,7 @@ public class SimulasyonPaneli extends VBox {
     private final Label lblSaat = new Label();
     private final Label lblDurum = new Label("Hazır");
     private final ListView<String> logListesi = new ListView<>();
+    private final ListView<String> ucretListesi = new ListView<>();
     private Runnable geriAlSonrasi = () -> {};
     public SimulasyonPaneli(SureKontrol kontrol, GeriAlma geriAlma, SureStack araclar) {
         this.kontrol = kontrol;
@@ -33,9 +38,15 @@ public class SimulasyonPaneli extends VBox {
         lblDurum.setStyle("-fx-text-fill: #b0bec5;");
         lblDurum.setWrapText(true);
         logListesi.setStyle("-fx-control-inner-background: #16264f;");
+        ucretListesi.setStyle("-fx-control-inner-background: #16264f;");
+        ucretListesi.setMinHeight(150);
+        Label lblUcret = new Label("Otoparktaki araclar (guncel ucret)");
+        lblUcret.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
+        Label lblLog = new Label("Bildirim gecmisi");
+        lblLog.setStyle("-fx-text-fill: white; -fx-font-weight: bold;");
 
         Button btnSaat = butonOlustur("+1 Saat İleri Sar", "#64b5f6");
-        Button btnTest = butonOlustur("BildirimTesti", "#ffb74d");
+        Button btnTest = butonOlustur("Bildirim Testi", "#ffb74d");
         Button btnGeriAl = butonOlustur("Geri Al", "#e57373");
 
         btnSaat.setOnAction(e -> saatIlerlet());
@@ -43,13 +54,13 @@ public class SimulasyonPaneli extends VBox {
         btnGeriAl.setOnAction(e -> geriAl());
 
 
-        getChildren().addAll(baslik, lblSaat, btnSaat, btnTest, btnGeriAl, lblDurum, logListesi);
+        getChildren().addAll(baslik, lblSaat, btnSaat, btnTest, btnGeriAl, lblDurum, lblUcret, ucretListesi, lblLog, logListesi);
         yenile();
 
     }
     private void saatIlerlet() {
         int sayi = kontrol.saatIlerletVeKontrolEt(araclar);
-        lblDurum.setText("Saat ilerletildi. Gönderilen bildirim: " + sayi);
+        lblDurum.setText("Saat ilerletildi. Ucret bildirimi giden arac: " + sayi);
         yenile();
 
     }
@@ -66,6 +77,7 @@ public class SimulasyonPaneli extends VBox {
     }
 
     public void setGeriAlSonrasi(Runnable geriAlSonrasi){
+
         this.geriAlSonrasi = geriAlSonrasi;
     }
     public void yenile() {
@@ -74,6 +86,10 @@ public class SimulasyonPaneli extends VBox {
 
         for (BildirimKaydi kayit : kontrol.getLog().tumKayitlar()){
             logListesi.getItems().add(kayit.toString());
+        }
+        ucretListesi.getItems().clear();
+        for (ParkArac arac : araclar.tumAraclar()) {
+            ucretListesi.getItems().add(arac.getPlaka() + "  |  " + arac.kalisYazisi(SimulasyonSaat.now()) + "  |  " + arac.ucret(SimulasyonSaat.now()) + " TL");
         }
     }
 

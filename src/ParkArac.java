@@ -1,29 +1,32 @@
 import java.time.LocalDateTime;
-
+import java.time.Duration;
 
 
 public class ParkArac {
     private final String plaka;
-    private final LocalDateTime bitisZamani;
-    private boolean bildirimGonderildi;
+    private final LocalDateTime girisZamani;
 
-    public ParkArac(String plaka, int sureDakika) {
+
+    public ParkArac(String plaka, LocalDateTime girisZamani) {
         this.plaka = plaka;
-        this.bitisZamani = SimulasyonSaat.now().plusMinutes(sureDakika) ;
-        this.bildirimGonderildi = false;
+        this.girisZamani = girisZamani ;
+
         }
+
 
         public String getPlaka(){
         return plaka;
     }
-    public boolean suresiDolduMu(LocalDateTime simdi) {
-        return !simdi.isBefore(bitisZamani) ;
+    public long kalisDakikasi(LocalDateTime simdi) {
+        return Math.max(0, Duration.between(girisZamani, simdi).toMinutes());
     }
-    public boolean isBildirimGonderildi() {
-        return bildirimGonderildi;
+    public String kalisYazisi(LocalDateTime simdi) {
+        long dakika = kalisDakikasi(simdi) ;
+        return ( dakika / 60) + " saat " + (dakika % 60) + " dk ";
+    }
+    public long ucret(LocalDateTime simdi) {
+        return new ParkIslemKaydi(plaka, "", "", girisZamani, simdi).getUcret();
     }
 
-    public void setBildirimGonderildi(boolean bildirimGonderildi) {
-        this.bildirimGonderildi = bildirimGonderildi;
     }
-}
+
