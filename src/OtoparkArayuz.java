@@ -421,10 +421,25 @@ public class OtoparkArayuz extends Application {
 
         btnYikamaEkle.setOnAction(e -> {
             String plaka = txtYikamaPlaka.getText().trim().toUpperCase();
+
+            // 1. Bos plaka kontrolu
             if (plaka.isEmpty()) {
                 lblYikamaDurum.setText("Lutfen plaka giriniz.");
                 return;
             }
+
+            // 2. Uzunluk ve karakter kontrolu (5-12 karakter, sadece harf/rakam/bosluk)
+            if (plaka.length() < 5 || plaka.length() > 12 || !plaka.matches("[A-Z0-9 ]+")) {
+                lblYikamaDurum.setText("Gecersiz plaka! (5-12 karakter, harf/rakam)");
+                return;
+            }
+
+            // 3. Ayni plaka zaten sirada mi kontrolu
+            if (yikamaKuyrugu.kuyruktaVarMi(plaka)) {
+                lblYikamaDurum.setText(plaka + " zaten yikama sirasinda!");
+                return;
+            }
+
             yikamaKuyrugu.ekle(plaka);
             txtYikamaPlaka.clear();
             yikamaListesiniYenile();
@@ -470,99 +485,159 @@ public class OtoparkArayuz extends Application {
         stage.show();
     }
 
-    private void aracEkleIslemi() {
-        String plaka = txtPlaka.getText().trim().toUpperCase();
-        String parkYeri = txtParkYeri.getText().trim().toUpperCase();
-        String sahip = txtSahip.getText().trim();
-        String saat = java.time.LocalDateTime.now().format(
-            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
-        );
-        txtSaat.setText(saat);
+        private void aracEkleIslemi() {
+                // 0. Kapasite kontrolu (Otopark tamamen doluysa hic ugrasma)
+                if (otopark.getAracSayisi() >= otopark.getKapasite()) {
+                    durumGoster("Otopark tamamen dolu (" + otopark.getKapasite() + "/" + otopark.getKapasite() + ")!", "#ef5350");
+                    return;
+                }
 
-        if (plaka.isEmpty() || parkYeri.isEmpty() || sahip.isEmpty() || saat.isEmpty()) {
-            durumGoster("Lutfen tum alanlari doldurun.", "#ef5350");
-            return;
-        }
-        if (!parkKutulari.containsKey(parkYeri)) {
-            durumGoster("Gecersiz park yeri! A-01 ile A-10 arasinda olmali.", "#ef5350");
-            return;
+                String plaka = txtPlaka.getText().trim();
+                String parkYeri = txtParkYeri.getText().trim();
+                String sahip = txtSahip.getText().trim();
+                String saat = java.time.LocalDateTime.now().format(
+                    java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
+                );
+                txtSaat.setText(saat);
+
+                // 1. Bos alan kontrolu
+                if (plaka.isEmpty() || parkYeri.isEmpty() || sahip.isEmpty() || saat.isEmpty()) {
+                    durumGoster("Lütfen tüm alanları doldurun.", "#ef5350");
+                    return;
+                }
+
+                // 2. Resmi TR Plaka kontrolu
+                if (!gecerliPlakaMi(plaka)) {
+                    durumGoster("Geçersiz plaka! Büyük harf ve tek boşlukla yazın (Örn: 44 AB 123).", "#ef5350");
+                    return;
+                }
+
+                // 3. Park yeri kontrolu (Sadece buyuk harfle A-01 ... A-10)
+                if (!parkKutulari.containsKey(parkYeri)) {
+                    durumGoster("Geçersiz park yeri! Büyük harfle A-01 ile A-10 arası girin.", "#ef5350");
+                    return;
+                }
+
+                // 4. Arac sahibi kontrolu (Gercek Ad Soyad)
+                if (!gecerliIsimMi(sahip)) {
+                    durumGoster("Geçersiz ad soyad! Baş harfleri büyük gerçek Ad Soyad girin (Örn: Ali Yılmaz).", "#ef5350");
+                    return;
+                }
+
+                // 6. Ekleme ve mukerrerlik (ayni plaka / dolu yer) kontrolu
+                boolean eklendi = otopark.aracEkle(plaka, parkYeri, sahip, saat);
+                if (eklendi) {
+                    ParkDugum eklenenArac = otopark.aracAra(plaka);
+                    plakaHash.ekle(eklenenArac);
+
+                    otopark.dosyayaKaydet(DOSYA_YOLU);
+                    izgarayiGuncelle();
+                    formuTemizle();
+                    durumGoster(plaka + " (" + parkYeri + ") eklendi.", "#81c784");
+                } else {
+                    durumGoster("Eklenemedi: Bu plaka zaten otoparkta veya " + parkYeri + " dolu.", "#ef5350");
+                }
+            }
+
+        private void aracSilIslemi() {
+            String plaka = txtPlaka.getText().trim().toUpperCase();
+
+            if (plaka.isEmpty()) {
+                durumGoster("Silmek için plaka girin.", "#ef5350");
+                return;
+            }
+
+            ParkDugum arac = otopark.aracAra(plaka);
+
+            if (arac == null) {
+                durumGoster("Bu plaka otoparkta bulunamadı: " + plaka, "#ef5350");
+                return;
+            }
+
+            try {
+                DateTimeFormatter format =
+                    DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
+
+                LocalDateTime girisZamani =
+                    LocalDateTime.parse(arac.girisSaati, format);
+
+                LocalDateTime cikisZamani = LocalDateTime.now();
+
+                ParkIslemKaydi kayit = new ParkIslemKaydi(
+                    arac.plaka,
+                    arac.parkYeriNo,
+                    arac.aracSahibi,
+                    girisZamani,
+                    cikisZamani
+                );
+
+                boolean silindi = otopark.aracSil(plaka);
+
+                if (silindi) {
+                    plakaHash.sil(plaka);
+                    islemGecmisi.add(kayit);
+                    toplamGelir += kayit.getUcret();
+
+                    gecmisiDosyayaKaydet();
+                    otopark.dosyayaKaydet(DOSYA_YOLU);
+                    izgarayiGuncelle();
+                    formuTemizle();
+
+                    durumGoster(
+                        plaka + " çıkış yaptı. Otopark ücreti: "
+                        + kayit.getUcret() + " TL",
+                        "#81c784"
+                    );
+                } else {
+                    durumGoster("Araç silinemedi: " + plaka, "#ef5350");
+                }
+
+            } catch (java.time.format.DateTimeParseException e) {
+                durumGoster("Giriş saati formatı hatalı!", "#ef5350");
+            }
         }
 
-        boolean eklendi = otopark.aracEkle(plaka, parkYeri, sahip, saat);
-        if (eklendi) {
-            ParkDugum eklenenArac = otopark.aracAra(plaka);
-            plakaHash.ekle(eklenenArac);
-
-            otopark.dosyayaKaydet(DOSYA_YOLU);
-            izgarayiGuncelle();
-            formuTemizle();
-            durumGoster(plaka + " (" + parkYeri + ") eklendi.", "#81c784");
-        } else {
-            durumGoster("Eklenemedi: Plaka veya park yeri zaten dolu.", "#ef5350");
+    private boolean gecerliPlakaMi(String plaka) {
+        // 01-81 il kodu + (1 harf 4 rakam | 2 harf 3-4 rakam | 3 harf 2-3 rakam)
+        // Q, W, X ve Turkce harfler (C, G, I, O, S, U haric) yasak; kucuk harf ve birlesik yazim yasak
+        if (!plaka.matches("^(0[1-9]|[1-7][0-9]|8[01]) ([A-PR-VYZ]{1} \\d{4}|[A-PR-VYZ]{2} \\d{3,4}|[A-PR-VYZ]{3} \\d{2,3})$")) {
+            return false;
         }
+        // Sondaki sayi kismi tamamen sifir olamaz (Orn: 44 AB 000, 44 A 0000)
+        String[] parcalar = plaka.split(" ");
+        if (parcalar[2].matches("^0+$")) {
+            return false;
+        }
+        return true;
     }
 
-
-private void aracSilIslemi() {
-    String plaka = txtPlaka.getText().trim().toUpperCase();
-
-    if (plaka.isEmpty()) {
-        durumGoster("Silmek icin plaka girin veya dolu kutuya tiklayin.", "#ef5350");
-        return;
-    }
-
-    // Cikis yapacak araci bul
-    ParkDugum arac = otopark.aracAra(plaka);
-
-    if (arac == null) {
-        durumGoster("Bu plaka otoparkta bulunamadi: " + plaka, "#ef5350");
-        return;
-    }
-
-    try {
-        // Giris ve cikis zamanlarini al
-        DateTimeFormatter format = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
-
-        LocalDateTime girisZamani = LocalDateTime.parse(arac.girisSaati, format);
-        LocalDateTime cikisZamani = LocalDateTime.now();
-
-        // Park ucretini hesapla
-        ParkIslemKaydi kayit = new ParkIslemKaydi(
-            arac.plaka,
-            arac.parkYeriNo,
-            arac.aracSahibi,
-            girisZamani,
-            cikisZamani
-        );
-
-        // Araci otoparktan sil
-        boolean silindi = otopark.aracSil(plaka);
-
-        if (silindi) {
-            plakaHash.sil(plaka);
-            // Islem gecmisine ekle
-            islemGecmisi.add(kayit);
-
-            // Toplam geliri guncelle
-            toplamGelir += kayit.getUcret();
-            gecmisiDosyayaKaydet();
-
-            // Dosyayi ve ekrani guncelle
-            otopark.dosyayaKaydet(DOSYA_YOLU);
-            izgarayiGuncelle();
-            formuTemizle();
-
-            durumGoster(
-                plaka + " cikis yapti. Otopark ucreti: "
-                + kayit.getUcret() + " TL",
-                "#81c784"
-            );
+    private boolean gecerliIsimMi(String isim) {
+        // En az 2, en fazla 4 kelime; tek bosluk; her kelime buyuk harfle baslayip kucuk devam etmeli (2-20 harf)
+        if (!isim.matches("^[A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}( [A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}){1,3}$")) {
+            return false;
         }
-
-    } catch (java.time.format.DateTimeParseException e) {
-        durumGoster("Giris saati formati hatali!", "#ef5350");
+        String[] kelimeler = isim.split(" ");
+        for (String kelime : kelimeler) {
+            // Her kelimede en az 1 sesli harf olmali (Dxhj, Dghxj yasak)
+            if (!kelime.matches(".*[aeıioöuüAEIİOÖUÜ].*")) {
+                return false;
+            }
+            // Yan yana 3 ayni harf yasak (Aaa, Kkk)
+            if (kelime.matches(".*([a-zA-ZçÇğĞıİöÖşŞüÜ])\\1\\1.*")) {
+                return false;
+            }
+            // Yan yana 4 veya daha fazla sessiz harf yasak (Asdfg, Dghxj, Qwerty)
+            if (kelime.matches(".*[bcçdfgğhjklmnprsştvyzBCÇDFGĞHJKLMNPRSŞTVYZ]{4,}.*")) {
+                return false;
+            }
+            // Yan yana 3 veya daha fazla sesli harf yasak (Aei, Ouu)
+            if (kelime.matches(".*[aeıioöuüAEIİOÖUÜ]{3,}.*")) {
+                return false;
+            }
+        }
+        return true;
     }
-}
+
 
     private void parkYeriSec(String kod) {
         txtParkYeri.setText(kod);
