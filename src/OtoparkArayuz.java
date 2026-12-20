@@ -172,7 +172,6 @@ public class OtoparkArayuz extends Application {
         btnPlakaAra.setMaxWidth(Double.MAX_VALUE);
         btnPlakaAra.setStyle("-fx-background-color: #3949ab; -fx-text-fill: white; -fx-font-weight: bold; -fx-padding: 8;");
         
-        
         // Aktif araclari listeleme butonu
         Button btnAktifListele = new Button("Aktif Araclari Listele");
         btnAktifListele.setMaxWidth(Double.MAX_VALUE);
@@ -420,36 +419,41 @@ public class OtoparkArayuz extends Application {
         lblYikamaDurum.setStyle("-fx-text-fill: #b0bec5; -fx-font-size: 12px;");
 
         btnYikamaEkle.setOnAction(e -> {
-            String plaka = txtYikamaPlaka.getText().trim().toUpperCase();
+            String plaka = txtYikamaPlaka.getText().trim();
 
             // 1. Bos plaka kontrolu
             if (plaka.isEmpty()) {
-                lblYikamaDurum.setText("Lutfen plaka giriniz.");
+                lblYikamaDurum.setStyle("-fx-text-fill: #ef5350; -fx-font-size: 12px;");
+                lblYikamaDurum.setText("Lütfen plaka giriniz.");
                 return;
             }
 
-            // 2. Resmi TR Plaka kontrolu (JHGFD gibi sahte plakalari reddeder)
+            // 2. Resmi TR Plaka kontrolu (buyuk harf, tek bosluk, 1-3 harf + 2-4 rakam)
             if (!gecerliPlakaMi(plaka)) {
-                lblYikamaDurum.setText("Gecersiz plaka! (Orn: 23 SY 101)");
+                lblYikamaDurum.setStyle("-fx-text-fill: #ef5350; -fx-font-size: 12px;");
+                lblYikamaDurum.setText("Geçersiz plaka! Büyük harf ve tek boşlukla yazın (Örn: 23 SY 101 veya 23 ABC 1234).");
                 return;
             }
 
             // 3. Ayni plaka zaten sirada mi kontrolu
             if (yikamaKuyrugu.kuyruktaVarMi(plaka)) {
-                lblYikamaDurum.setText(plaka + " zaten yikama sirasinda!");
+                lblYikamaDurum.setStyle("-fx-text-fill: #ef5350; -fx-font-size: 12px;");
+                lblYikamaDurum.setText(plaka + " zaten yıkama sırasında!");
                 return;
             }
 
             yikamaKuyrugu.ekle(plaka);
             txtYikamaPlaka.clear();
             yikamaListesiniYenile();
-            lblYikamaDurum.setText(plaka + " siraya eklendi. Toplam: " + yikamaKuyrugu.getElemanSayisi());
+            lblYikamaDurum.setStyle("-fx-text-fill: #81c784; -fx-font-size: 12px;");
+            lblYikamaDurum.setText(plaka + " sıraya eklendi. Toplam: " + yikamaKuyrugu.getElemanSayisi());
         });
 
         btnYikamaCikar.setOnAction(e -> {
             AracDugum ilk = yikamaKuyrugu.ilkArac();
             if (ilk == null) {
-                lblYikamaDurum.setText("Yikanacak arac yok.");
+                lblYikamaDurum.setStyle("-fx-text-fill: #ef5350; -fx-font-size: 12px;");
+                lblYikamaDurum.setText("Yıkanacak araç yok.");
                 return;
             }
             long sure = yikamaKuyrugu.gecenSaniye(ilk);
@@ -460,7 +464,8 @@ public class OtoparkArayuz extends Application {
             AracDugum cikan = yikamaKuyrugu.cikar();
             yikamaKuyrugu.kayitYaz(cikan.plaka, sure, ucret);
             yikamaListesiniYenile();
-            lblYikamaDurum.setText("Yikandi: " + cikan.plaka + " (" + sure + " sn - " + ucret + " TL)");
+            lblYikamaDurum.setStyle("-fx-text-fill: #81c784; -fx-font-size: 12px;");
+            lblYikamaDurum.setText("Yıkandı: " + cikan.plaka + " (" + sure + " sn - " + ucret + " TL)");
         });
 
         btnGecmis.setOnAction(e -> {
@@ -508,7 +513,7 @@ public class OtoparkArayuz extends Application {
 
         // 2. Resmi TR Plaka kontrolu
         if (!gecerliPlakaMi(plaka)) {
-            durumGoster("Geçersiz plaka! Büyük harf ve tek boşlukla yazın (Örn: 44 AB 123).", "#ef5350");
+            durumGoster("Geçersiz plaka! Büyük harf ve tek boşlukla yazın (Örn: 44 AB 123 veya 44 ABC 1234).", "#ef5350");
             return;
         }
 
@@ -597,18 +602,19 @@ public class OtoparkArayuz extends Application {
         }
     }
 
-private boolean gecerliPlakaMi(String plaka) {
-        // 01-81 il kodu + opsiyonel bosluk + (1 harf 4 rakam | 2 harf 3-4 rakam | 3 harf 2-4 rakam)
-        if (!plaka.matches("^(0[1-9]|[1-7][0-9]|8[01]) ?([A-PR-VYZ]{1} ?\\d{4}|[A-PR-VYZ]{2} ?\\d{3,4}|[A-PR-VYZ]{3} ?\\d{2,4})$")) {
+    private boolean gecerliPlakaMi(String plaka) {
+        // 01-81 il kodu + tek bosluk + (1 harf 4 rakam | 2 harf 3-4 rakam | 3 harf 2-4 rakam)
+        if (!plaka.matches("^(0[1-9]|[1-7][0-9]|8[01]) ([A-PR-VYZ]{1} \\d{4}|[A-PR-VYZ]{2} \\d{3,4}|[A-PR-VYZ]{3} \\d{2,4})$")) {
             return false;
         }
-    // Sondaki sayi kismi tamamen sifir olamaz (Orn: 44 AB 000, 44 A 0000)
+        // Sondaki sayi kismi tamamen sifir olamaz (Orn: 44 AB 000, 44 A 0000)
         String[] parcalar = plaka.split(" ");
         if (parcalar.length == 3 && parcalar[2].matches("^0+$")) {
             return false;
         }
         return true;
     }
+
     private boolean gecerliIsimMi(String isim) {
         // En az 2, en fazla 4 kelime; tek bosluk; her kelime buyuk harfle baslayip kucuk devam etmeli (2-20 harf)
         if (!isim.matches("^[A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}( [A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}){1,3}$")) {
