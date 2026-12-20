@@ -326,47 +326,6 @@ private void aracEkleIslemi() {
         return true;
     }
 
-    private boolean gecerliIsimMi(String isim) {
-        // Sadece tek boslukla ayrilmis en az 2 kelime, her kelime buyuk harfle baslayip kucuk devam etmeli
-        if (!isim.matches("^[A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19}( [A-ZÇĞİÖŞÜ][a-zçğıöşü]{1,19})+$")) {
-            return false;
-        }
-        String[] kelimeler = isim.split(" ");
-        for (String kelime : kelimeler) {
-            // Her kelimede en az 1 sesli harf olmali (dxhj, dghxj gibi girisleri engeller)
-            if (!kelime.matches(".*[aeıioöuüAEIİOÖUÜ].*")) {
-                return false;
-            }
-            // Yan yana 3 ayni harf yasak (Aaa, Kkk)
-            if (kelime.matches(".*([a-zA-ZçÇğĞıİöÖşŞüÜ])\\1\\1.*")) {
-                return false;
-            }
-            // Yan yana 4 veya daha fazla sessiz harf yasak (Asdfg, Dghxj)
-            if (kelime.matches(".*[bcçdfgğhjklmnprsştvyzBCÇDFGĞHJKLMNPRSŞTVYZ]{4,}.*")) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-
-    private void aracSilIslemi() {
-        String plaka = txtPlaka.getText().trim().toUpperCase();
-        if (plaka.isEmpty()) {
-            durumGoster("Silmek icin plaka girin veya dolu kutuya tiklayin.", "#ef5350");
-            return;
-        }
-
-        boolean silindi = otopark.aracSil(plaka);
-        if (silindi) {
-            otopark.dosyayaKaydet(DOSYA_YOLU);
-            izgarayiGuncelle();
-            formuTemizle();
-            durumGoster(plaka + " otoparktan silindi.", "#81c784");
-        } else {
-            durumGoster("Bu plaka otoparkta bulunamadi: " + plaka, "#ef5350");
-        }
-    }
 
     private void parkYeriSec(String kod) {
         txtParkYeri.setText(kod);
