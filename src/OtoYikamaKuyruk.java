@@ -57,6 +57,18 @@ public class OtoYikamaKuyruk {
         return elemanSayisi;
     }
 
+    // Kuyrukta ayni plaka zaten bekliyor mu kontrolu
+    public boolean kuyruktaVarMi(String plaka) {
+        AracDugum gecici = bas;
+        while (gecici != null) {
+            if (gecici.plaka.equalsIgnoreCase(plaka)) {
+                return true;
+            }
+            gecici = gecici.sonraki;
+        }
+        return false;
+    }
+
     public long gecenSaniye(AracDugum arac) {
         if (arac == null) {
             return 0;
